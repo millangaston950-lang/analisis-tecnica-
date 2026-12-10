@@ -89,6 +89,26 @@ tbody tr{cursor:pointer}tbody tr:hover{background:light-dark(#f6f3ec,#222327)}
 .pill{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:20px;padding:2px 10px;font-size:14px;background:var(--pan)}
 footer{color:var(--mut);font-size:13px}
 pre,.scroll{overflow-x:auto}
+.cmphd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.cmphd select{width:auto;max-width:100%}
+.cmpsum{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.st{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:20px;color:#fff;white-space:nowrap}
+.st.ok{background:#1f9d55}.st.up{background:#2f7fbf}.st.eq{background:#6b6a66}.st.dn{background:#c0571b}.st.nw{background:var(--red)}
+.cmpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+.pair figure{margin:0;background:#000;border-radius:8px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:3/4}
+.pair img{width:100%;height:100%;object-fit:contain;display:block}
+.pair figcaption{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.7);color:#fff;font-size:12px;padding:2px 8px;border-radius:10px}
+.pair .noimg{color:#aaa;font-size:13px;padding:10px;text-align:center}
+.cb{margin:6px 0 4px}.cbh{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:4px}
+.cbr{display:grid;grid-template-columns:3.4em minmax(0,1fr) 4.6em;gap:8px;align-items:center;font-size:13px;color:var(--mut);margin:3px 0}
+.cbr b{color:var(--ink);text-align:right;white-space:nowrap}
+.tr{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.tr i{display:block;height:100%;border-radius:6px}
+.tr i.a{background:#8d8b85}.tr i.b{background:var(--blue)}
+.dl{white-space:nowrap}.dl.up{color:#1f9d55}.dl.dn{color:var(--red)}.dl.eq{color:var(--mut)}
+.lbx{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:50;cursor:zoom-out}.lbx img{max-width:96vw;max-height:92vh;border-radius:8px}
+.cmpbox{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:16px}
+.cmp2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-bottom:14px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.setup{grid-template-columns:minmax(0,1fr)}.drop{min-height:240px}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.facts b{font-size:22px}}
@@ -163,6 +183,11 @@ pre,.scroll{overflow-x:auto}
 <section class="band" style="padding-top:0"><div class="wrap">
   <div class="row"><h2>Errores detectados</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="copy">Copiar informe</button><button class="btn" id="again">Analizar otro video</button></div></div>
   <div id="issues"></div>
+</div></section>
+
+<section class="band" style="padding-top:0" id="cmpSec"><div class="wrap">
+  <h2>Comparación con tu evaluación anterior</h2>
+  <div id="cmp"></div>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -733,6 +758,7 @@ function goto(fi){vid.pause();vid.currentTime=F[fi].t;stage.scrollIntoView({beha
 function run(id,auto){
   RES=analyze(id);RES.auto=auto;render();
   saveHist();
+  const tok=++CMPTOK;CMPTXT=[];$('#cmp').innerHTML='<p class="note">Preparando la comparación…</p>';CHAIN=CHAIN.then(()=>saveEval(tok)).catch(()=>{});
 }
 async function handle(file){
   if(!file||!file.type.startsWith('video'))return prog(0,'Ese archivo no es un video.');
@@ -760,6 +786,7 @@ $('#copy').onclick=async()=>{
   if(!seen.size)L.push('- Ninguno detectado');
   L.push('','Evaluaciones:');for(const e of r.ev)L.push(`- ${e.n}: ${e.txt??(e.v==null?'n/d':e.v+'/100')}. ${e.d}`);
   if(r.reps.length){L.push('','Repeticiones:');for(const x of r.reps)L.push(`- Rep ${x.n}: ${x.score}/100, tempo ${fmt(x.ecc)}/${fmt(x.con)} s, ROM ${Math.round(x.rom)}°${x.iss.length?', '+x.iss.map(i=>i.title).join('; '):''}`)}
+  if(CMPTXT.length)L.push('',...CMPTXT);
   try{await navigator.clipboard.writeText(L.filter((l,i)=>l!==''||i>0).join('\n'));$('#copy').textContent='Copiado'}catch(e){$('#copy').textContent='No se pudo copiar'}
   setTimeout(()=>$('#copy').textContent='Copiar informe',1800)};
 
@@ -777,6 +804,100 @@ function showHist(){
   $('#hist').innerHTML=h.length?h.map(x=>`<div><span>${new Date(x.at).toLocaleDateString('es',{day:'numeric',month:'short'})} · ${esc(EX[x.ex]?.name||x.ex)} · <span class="note">${esc(x.file)}</span></span><b style="white-space:nowrap">${x.score}/100${x.reps?` · ${x.reps} reps`:''}</b></div>`).join(''):'<p class="note" style="margin:0">Aún no has analizado ningún video. Tus resultados se guardan solo en este navegador para que puedas comparar tu progreso.</p>';
 }
 showHist();
+
+/* ---------- comparación entre evaluaciones (fotos de cada error + barras) ---------- */
+let CMPTOK=0,CHAIN=Promise.resolve(),CMPTXT=[],CUR=null,PREVS=[];
+const IDB={p:null,open(){return this.p??=new Promise((ok,ko)=>{const q=indexedDB.open('gmtraining',1);q.onupgradeneeded=()=>q.result.createObjectStore('evals',{keyPath:'at'});q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)})},
+  async run(mode,fn){const db=await this.open();return new Promise((ok,ko)=>{const t=db.transaction('evals',mode),r=fn(t.objectStore('evals'));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>ko(t.error)})},
+  all(){return this.run('readonly',s=>s.getAll())},put(v){return this.run('readwrite',s=>s.put(v))},del(k){return this.run('readwrite',s=>s.delete(k))}};
+const num=v=>Number.isFinite(v)?v:null;
+function summarize(R){
+  const n=R.kind==='reps'?R.reps.length:1,iss={};
+  for(const x of R.issues){const g=iss[x.code]??={t:x.title,cat:x.cat,sev:0,set:new Set(),fix:x.fix,f:x.f};if(x.sev>g.sev){g.sev=x.sev;g.f=x.f;g.t=x.title;g.fix=x.fix}g.set.add(x.rep??0)}
+  for(const g of Object.values(iss)){g.nr=g.set.size;g.pct=R.kind==='reps'&&n?Math.round(100*g.nr/n):100;delete g.set}
+  const met=[];
+  if(R.kind==='reps'&&R.reps.length){
+    const m=k=>num(mean(R.reps.map(r=>r[k]).filter(Number.isFinite)));
+    met.push({n:'Recorrido medio (ROM)',v:m('rom'),u:'°',d:0});
+    met.push({n:'Velocidad media de subida',v:m('vm'),u:' m/s',d:2});
+    met.push({n:'Tiempo de bajada',v:m('ecc'),u:' s',d:1});
+    met.push({n:'Tiempo de subida',v:m('con'),u:' s',d:1});
+  }
+  const ok=(R.kind==='reps'&&!R.reps.length)||(R.kind==='hold'&&!R.hold);
+  return {at:Date.now(),file:fileName,ex:R.id,exName:R.ex.name,kind:R.kind,score:ok?null:R.score,n:R.kind==='reps'?R.reps.length:null,
+    ev:R.ev.filter(e=>e.v!=null).map(e=>({n:e.n,v:e.v})),met,iss,ref:null};
+}
+async function snap(fi){
+  await Promise.race([seek(F[fi].t),new Promise(r=>setTimeout(r,1500))]);
+  const w=300,h=Math.round(w*H/W),c=document.createElement('canvas');c.width=w;c.height=h;const cx=c.getContext('2d');
+  cx.drawImage(vid,0,0,w,h);paint(cx,w,fi);return c.toDataURL('image/jpeg',.72);
+}
+async function saveEval(tok){
+  if(tok!==CMPTOK||!RES)return;
+  const R=RES,rec=summarize(R),t0=vid.currentTime;
+  try{
+    for(const g of Object.values(rec.iss)){if(tok!==CMPTOK)return;g.img=await snap(g.f)}
+    const best=R.reps.length?[...R.reps].sort((a,b)=>b.score-a.score)[0].p:Math.floor(F.length/2);
+    if(tok!==CMPTOK)return;rec.ref=await snap(best);await seek(t0);
+  }catch(e){}
+  if(tok!==CMPTOK)return;
+  let all=[];try{all=await IDB.all()||[]}catch(e){}
+  const same=o=>o.file===rec.file&&rec.at-o.at<15*60e3;
+  for(const o of all.filter(same))try{await IDB.del(o.at)}catch(e){}
+  all=all.filter(o=>!same(o));
+  try{await IDB.put(rec)}catch(e){try{for(const g of Object.values(rec.iss))g.img=null;rec.ref=null;await IDB.put(rec)}catch(e2){}}
+  const old=all.sort((a,b)=>b.at-a.at).slice(79);for(const o of old)try{await IDB.del(o.at)}catch(e){}
+  if(tok!==CMPTOK)return;
+  CUR=rec;PREVS=all.filter(o=>o.ex===rec.ex).sort((a,b)=>b.at-a.at);
+  if(!PREVS.length){ // evaluaciones guardadas antes de esta función: solo puntuación
+    const h=loadHist().filter(x=>x.ex===rec.ex&&!(x.file===rec.file&&rec.at-x.at<15*60e3)&&x.score!=null);
+    PREVS=h.map(x=>({at:x.at,file:x.file,ex:x.ex,score:x.score,n:x.reps,ev:[],met:[],iss:null,ref:null}));
+  }
+  showCmp(0);
+}
+const day=t=>new Date(t).toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'});
+const ago=t=>{const d=Math.round((Date.now()-t)/864e5);return d<1?'hoy':d===1?'hace 1 día':d<60?`hace ${d} días`:`hace ${Math.round(d/30)} meses`};
+function bars(label,a,b,{u='',max=100,dir=1,d=0}={}){
+  const f=v=>v==null?'—':fmt(v,d)+u,w=v=>v==null?0:Math.max(2,Math.min(100,v/max*100));
+  let dl='';if(a!=null&&b!=null){const x=b-a,cls=!dir||Math.abs(x)<(d?Math.pow(10,-d):1)?'eq':x*dir>0?'up':'dn';dl=`<b class="dl ${cls}">${x>0?'+':''}${fmt(x,d)}${u}</b>`}
+  return `<div class="cb"><div class="cbh"><span>${esc(label)}</span>${dl}</div><div class="cbr"><span>Antes</span><div class="tr"><i class="a" style="width:${w(a)}%"></i></div><b>${f(a)}</b></div><div class="cbr"><span>Ahora</span><div class="tr"><i class="b" style="width:${w(b)}%"></i></div><b>${f(b)}</b></div></div>`;
+}
+const figImg=(src,cap)=>`<figure>${src?`<img src="${src}" alt="${esc(cap)}" loading="lazy">`:'<div class="noimg">Sin imagen</div>'}<figcaption>${esc(cap)}</figcaption></figure>`;
+const ST={ok:'Corregido',up:'Mejoró',eq:'Igual',dn:'Empeoró',nw:'Nuevo'};
+function showCmp(k){
+  const c=$('#cmp'),cur=CUR,prev=PREVS[k];if(!cur)return;
+  if(!prev){CMPTXT=[];c.innerHTML=`<div class="good"><h3>Primera evaluación guardada de ${esc(cur.exName)}</h3><p class="note" style="margin:6px 0 0">Quedó guardada en este teléfono, con una foto de cada error. La próxima vez que analices este ejercicio vas a ver acá, error por error, si mejoraste: fotos de antes y ahora, y barras de comparación.</p></div>`;return}
+  const sel=`<select id="cmpSel" aria-label="Comparar con">${PREVS.map((p,i)=>`<option value="${i}"${i===k?' selected':''}>${day(p.at)} · ${p.score??'—'}/100</option>`).join('')}</select>`;
+  const head=`<div class="cmphd"><span>Comparando con la evaluación del <b>${day(prev.at)}</b> (${ago(prev.at)})</span>${PREVS.length>1?sel:''}</div>`;
+  // resumen general
+  let top=bars('Puntuación técnica',prev.score,cur.score,{u:'',max:100});
+  if(prev.n!=null&&cur.n!=null)top+=`<p class="note" style="margin:6px 0 0">Repeticiones: ${prev.n} antes, ${cur.n} ahora.</p>`;
+  const evb=cur.ev.map(e=>{const p=(prev.ev||[]).find(x=>x.n===e.n);return p?bars(e.n,p.v,e.v):''}).join('');
+  const metb=(cur.met||[]).map(m=>{const p=(prev.met||[]).find(x=>x.n===m.n);if(!p||p.v==null||m.v==null)return'';const mx=Math.max(p.v,m.v)*1.15||1;return bars(m.n,p.v,m.v,{u:m.u,max:mx,dir:m.n.startsWith('Recorrido')?1:0,d:m.d})}).join('');
+  let out=head+`<div class="cmp2"><div class="cmpbox"><h3 style="margin:0 0 6px">Resultado general</h3>${top}${evb}</div>${metb?`<div class="cmpbox"><h3 style="margin:0 0 6px">Mediciones</h3>${metb}<p class="note" style="margin:8px 0 0">La velocidad depende también del peso usado: compárala con la misma carga.</p></div>`:''}</div>`;
+  CMPTXT=[`Comparación con la evaluación del ${day(prev.at)}:`,`- Puntuación: ${prev.score??'—'} → ${cur.score??'—'}`];
+  if(!prev.iss){c.innerHTML=out+`<p class="note">Esa evaluación se hizo antes de que la app guardara el detalle de los errores, por eso solo se compara la puntuación. Desde ahora cada evaluación guarda sus errores con fotos.</p>`;return}
+  const codes=[...new Set([...Object.keys(prev.iss),...Object.keys(cur.iss)])],items=[];
+  for(const code of codes){
+    const a=prev.iss[code],b=cur.iss[code];
+    let st;if(a&&!b)st='ok';else if(!a&&b)st='nw';else{const ba=a.sev*a.pct,bb=b.sev*b.pct;st=bb<ba*0.8?'up':bb>ba*1.2?'dn':'eq'}
+    items.push({code,a,b,st});
+  }
+  const ord={dn:0,nw:1,eq:2,up:3,ok:4};items.sort((x,y)=>ord[x.st]-ord[y.st]);
+  const cnt=s=>items.filter(x=>x.st===s).length;
+  const sum=Object.keys(ST).filter(s=>cnt(s)).map(s=>`<span class="st ${s}">${cnt(s)} ${ST[s].toLowerCase()}${cnt(s)>1&&s!=='eq'?'s':''}</span>`).join('');
+  const txt=(g,n)=>g?`${SEV[g.sev]}${n!=null&&cur.kind==='reps'?` en ${g.nr} de ${n} rep`:''}`:'No aparece';
+  out+=`<h3 style="margin:18px 0 8px">Errores: antes y ahora</h3>`+(items.length?`<div class="cmpsum">${sum}</div><div class="cmpg">${items.map(({a,b,st})=>{const g=b||a;
+    return `<article class="iss"><div><span class="st ${st}">${ST[st]}</span> <span class="pill">${CAT[g.cat]||''}</span></div><h3>${esc(g.t)}</h3>
+    <div class="pair">${figImg(a?a.img:prev.ref,'Antes · '+new Date(prev.at).toLocaleDateString('es',{day:'numeric',month:'short'}))}${figImg(b?b.img:cur.ref,'Ahora')}</div>
+    ${bars(cur.kind==='reps'?'Repeticiones con el error':'Presencia del error',a?a.pct:0,b?b.pct:0,{u:' %',dir:-1})}
+    <p class="note" style="margin:0">Antes: ${txt(a,prev.n)}. Ahora: ${txt(b,cur.n)}.</p>${b?`<p class="fix">${esc(b.fix)}</p>`:'<p class="note" style="margin:0">¡Bien! Este error ya no aparece. La foto de "Ahora" muestra tu mejor repetición.</p>'}</article>`}).join('')}</div>`
+    :'<div class="good"><p style="margin:0">Ni antes ni ahora se detectaron errores. Técnica limpia en ambas.</p></div>');
+  for(const x of items)CMPTXT.push(`- ${x.b?.t||x.a.t}: ${ST[x.st]} (antes: ${txt(x.a,prev.n)}; ahora: ${txt(x.b,cur.n)})`);
+  c.innerHTML=out;
+  const s2=$('#cmpSel');if(s2)s2.onchange=e=>showCmp(+e.target.value);
+  for(const im of c.querySelectorAll('.pair img')){im.style.cursor='zoom-in';im.onclick=()=>{const o=document.createElement('div');o.className='lbx';o.innerHTML=`<img src="${im.src}" alt="${esc(im.alt)}">`;o.onclick=()=>o.remove();document.body.append(o)}}
+}
 }
 </script>
 </body>
