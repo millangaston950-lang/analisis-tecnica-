@@ -107,6 +107,10 @@ pre,.scroll{overflow-x:auto}
 .tr i.a{background:#8d8b85}.tr i.b{background:var(--blue)}
 .dl{white-space:nowrap}.dl.up{color:#1f9d55}.dl.dn{color:var(--red)}.dl.eq{color:var(--mut)}
 .lbx{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:50;cursor:zoom-out}.lbx img{max-width:96vw;max-height:92vh;border-radius:8px}
+.athrow{display:flex;gap:8px}.athrow select{flex:1;min-width:0}
+.athg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
+.spark{display:flex;align-items:flex-end;gap:4px;height:70px;margin:10px 0 4px}.spark div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--mut)}.spark i{display:block;width:100%;max-width:34px;border-radius:4px 4px 0 0;background:var(--blue)}.spark div:last-child i{background:var(--red)}
+.alist{display:grid;gap:6px;margin-top:10px}.alist div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:5px 0;font-size:14px}
 .cmpbox{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:16px}
 .cmp2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-bottom:14px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
@@ -143,6 +147,11 @@ pre,.scroll{overflow-x:auto}
     <div class="prog" id="prog"><div class="track"><i id="pbar"></i></div><small id="ptxt">Preparando…</small></div>
   </div>
   <div class="side">
+    <div class="card">
+      <label class="l" for="ath">Deportista</label>
+      <div class="athrow"><select id="ath"></select><button class="btn" id="athNew" type="button">+ Nuevo</button><button class="btn" id="athEd" type="button" aria-label="Renombrar o borrar deportista">Editar</button></div>
+      <p class="note" style="margin:8px 0 0">Cada deportista tiene su propio historial y sus comparaciones.</p>
+    </div>
     <div class="card">
       <label class="l" for="ex">Ejercicio</label>
       <select id="ex"></select>
@@ -201,6 +210,11 @@ pre,.scroll{overflow-x:auto}
   <p class="note">Tempo en segundos (excéntrica / concéntrica). La velocidad (m/s) es la de la barra, las mancuernas o la cadera en la fase de subida, estimada con las proporciones de tu cuerpo. Toca una fila para verla.</p>
 </div></section>
 </main>
+
+<section class="band" style="padding-top:0" id="athSec"><div class="wrap">
+  <div class="row"><h2 id="athTitle">Deportista</h2><select id="ath2" aria-label="Ver deportista" style="width:auto;max-width:100%"></select></div>
+  <div id="athView"></div>
+</div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Historial en este dispositivo</h2>
@@ -825,7 +839,7 @@ function summarize(R){
   }
   const ok=(R.kind==='reps'&&!R.reps.length)||(R.kind==='hold'&&!R.hold);
   return {at:Date.now(),file:fileName,ex:R.id,exName:R.ex.name,kind:R.kind,score:ok?null:R.score,n:R.kind==='reps'?R.reps.length:null,
-    ev:R.ev.filter(e=>e.v!=null).map(e=>({n:e.n,v:e.v})),met,iss,ref:null};
+    ev:R.ev.filter(e=>e.v!=null).map(e=>({n:e.n,v:e.v})),met,iss,ref:null,ath:ATH()};
 }
 async function snap(fi){
   await Promise.race([seek(F[fi].t),new Promise(r=>setTimeout(r,1500))]);
@@ -848,12 +862,7 @@ async function saveEval(tok){
   try{await IDB.put(rec)}catch(e){try{for(const g of Object.values(rec.iss))g.img=null;rec.ref=null;await IDB.put(rec)}catch(e2){}}
   const old=all.sort((a,b)=>b.at-a.at).slice(79);for(const o of old)try{await IDB.del(o.at)}catch(e){}
   if(tok!==CMPTOK)return;
-  CUR=rec;PREVS=all.filter(o=>o.ex===rec.ex).sort((a,b)=>b.at-a.at);
-  if(!PREVS.length){ // evaluaciones guardadas antes de esta función: solo puntuación
-    const h=loadHist().filter(x=>x.ex===rec.ex&&!(x.file===rec.file&&rec.at-x.at<15*60e3)&&x.score!=null);
-    PREVS=h.map(x=>({at:x.at,file:x.file,ex:x.ex,score:x.score,n:x.reps,ev:[],met:[],iss:null,ref:null}));
-  }
-  showCmp(0);
+  CUR=rec;ALL=all.concat(rec);setPrevs();showCmp(0);showAth();
 }
 const day=t=>new Date(t).toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'});
 const ago=t=>{const d=Math.round((Date.now()-t)/864e5);return d<1?'hoy':d===1?'hace 1 día':d<60?`hace ${d} días`:`hace ${Math.round(d/30)} meses`};
@@ -866,9 +875,9 @@ const figImg=(src,cap)=>`<figure>${src?`<img src="${src}" alt="${esc(cap)}" load
 const ST={ok:'Corregido',up:'Mejoró',eq:'Igual',dn:'Empeoró',nw:'Nuevo'};
 function showCmp(k){
   const c=$('#cmp'),cur=CUR,prev=PREVS[k];if(!cur)return;
-  if(!prev){CMPTXT=[];c.innerHTML=`<div class="good"><h3>Primera evaluación guardada de ${esc(cur.exName)}</h3><p class="note" style="margin:6px 0 0">Quedó guardada en este teléfono, con una foto de cada error. La próxima vez que analices este ejercicio vas a ver acá, error por error, si mejoraste: fotos de antes y ahora, y barras de comparación.</p></div>`;return}
+  if(!prev){CMPTXT=[];c.innerHTML=athPick()+`<div class="good"><h3>Primera evaluación guardada de ${esc(cur.exName)}${cur.ath?' para '+esc(athName(cur.ath)):''}</h3><p class="note" style="margin:6px 0 0">Quedó guardada en este teléfono, con una foto de cada error. La próxima vez que analices este ejercicio vas a ver acá, error por error, si mejoraste: fotos de antes y ahora, y barras de comparación.</p></div>`;bindPick();return}
   const sel=`<select id="cmpSel" aria-label="Comparar con">${PREVS.map((p,i)=>`<option value="${i}"${i===k?' selected':''}>${day(p.at)} · ${p.score??'—'}/100</option>`).join('')}</select>`;
-  const head=`<div class="cmphd"><span>Comparando con la evaluación del <b>${day(prev.at)}</b> (${ago(prev.at)})</span>${PREVS.length>1?sel:''}</div>`;
+  const head=athPick()+`<div class="cmphd"><span>Comparando con la evaluación del <b>${day(prev.at)}</b> (${ago(prev.at)})</span>${PREVS.length>1?sel:''}</div>`;
   // resumen general
   let top=bars('Puntuación técnica',prev.score,cur.score,{u:'',max:100});
   if(prev.n!=null&&cur.n!=null)top+=`<p class="note" style="margin:6px 0 0">Repeticiones: ${prev.n} antes, ${cur.n} ahora.</p>`;
@@ -876,7 +885,7 @@ function showCmp(k){
   const metb=(cur.met||[]).map(m=>{const p=(prev.met||[]).find(x=>x.n===m.n);if(!p||p.v==null||m.v==null)return'';const mx=Math.max(p.v,m.v)*1.15||1;return bars(m.n,p.v,m.v,{u:m.u,max:mx,dir:m.n.startsWith('Recorrido')?1:0,d:m.d})}).join('');
   let out=head+`<div class="cmp2"><div class="cmpbox"><h3 style="margin:0 0 6px">Resultado general</h3>${top}${evb}</div>${metb?`<div class="cmpbox"><h3 style="margin:0 0 6px">Mediciones</h3>${metb}<p class="note" style="margin:8px 0 0">La velocidad depende también del peso usado: compárala con la misma carga.</p></div>`:''}</div>`;
   CMPTXT=[`Comparación con la evaluación del ${day(prev.at)}:`,`- Puntuación: ${prev.score??'—'} → ${cur.score??'—'}`];
-  if(!prev.iss){c.innerHTML=out+`<p class="note">Esa evaluación se hizo antes de que la app guardara el detalle de los errores, por eso solo se compara la puntuación. Desde ahora cada evaluación guarda sus errores con fotos.</p>`;return}
+  if(!prev.iss){c.innerHTML=out+`<p class="note">Esa evaluación se hizo antes de que la app guardara el detalle de los errores, por eso solo se compara la puntuación. Desde ahora cada evaluación guarda sus errores con fotos.</p>`;bindPick();return}
   const codes=[...new Set([...Object.keys(prev.iss),...Object.keys(cur.iss)])],items=[];
   for(const code of codes){
     const a=prev.iss[code],b=cur.iss[code];
@@ -896,8 +905,67 @@ function showCmp(k){
   for(const x of items)CMPTXT.push(`- ${x.b?.t||x.a.t}: ${ST[x.st]} (antes: ${txt(x.a,prev.n)}; ahora: ${txt(x.b,cur.n)})`);
   c.innerHTML=out;
   const s2=$('#cmpSel');if(s2)s2.onchange=e=>showCmp(+e.target.value);
+  bindPick();
   for(const im of c.querySelectorAll('.pair img')){im.style.cursor='zoom-in';im.onclick=()=>{const o=document.createElement('div');o.className='lbx';o.innerHTML=`<img src="${im.src}" alt="${esc(im.alt)}">`;o.onclick=()=>o.remove();document.body.append(o)}}
 }
+
+/* ---------- deportistas ---------- */
+let ALL=[];
+const AK='gmt.athletes',AS='gmt.athlete';
+const athList=()=>{try{return JSON.parse(localStorage.getItem(AK)||'[]')}catch(e){return []}};
+const athSave=l=>{try{localStorage.setItem(AK,JSON.stringify(l))}catch(e){}};
+const ATH=()=>{try{return localStorage.getItem(AS)||''}catch(e){return ''}};
+const athSet=id=>{try{localStorage.setItem(AS,id)}catch(e){}fillAth()};
+const athName=id=>id?(athList().find(a=>a.id===id)?.name||'Deportista borrado'):'Sin asignar';
+const athOpts=sel=>[{id:'',name:'Sin asignar'},...athList()].map(a=>`<option value="${esc(a.id)}"${a.id===sel?' selected':''}>${esc(a.name)}</option>`).join('');
+function fillAth(){const v=ATH();$('#ath').innerHTML=athOpts(v);$('#ath2').innerHTML=athOpts(v);$('#athEd').disabled=!v;showAth()}
+function setPrevs(){
+  const rec=CUR;if(!rec)return;
+  PREVS=ALL.filter(o=>o.ex===rec.ex&&(o.ath||'')===(rec.ath||'')&&o.at!==rec.at).sort((a,b)=>b.at-a.at);
+  if(!PREVS.length&&!rec.ath){ // evaluaciones guardadas antes de esta función: solo puntuación
+    const h=loadHist().filter(x=>x.ex===rec.ex&&!(x.file===rec.file&&rec.at-x.at<15*60e3)&&x.score!=null);
+    PREVS=h.map(x=>({at:x.at,file:x.file,ex:x.ex,score:x.score,n:x.reps,ev:[],met:[],iss:null,ref:null}));
+  }
+}
+const athPick=()=>!athList().length?'':`<div class="cmphd"><span>Deportista de este video</span><select id="cmpAth" aria-label="Deportista de este video">${athOpts(CUR?.ath||'')}</select></div>`;
+function bindPick(){const s=$('#cmpAth');if(s)s.onchange=async e=>{if(!CUR)return;CUR.ath=e.target.value;try{await IDB.put(CUR)}catch(x){}ALL=ALL.filter(o=>o.at!==CUR.at).concat(CUR);athSet(CUR.ath);setPrevs();showCmp(0)}}
+function newAth(){
+  const n=(prompt('Nombre del deportista')||'').trim();if(!n)return;
+  const l=athList(),id='a'+Date.now().toString(36);l.push({id,name:n.slice(0,40)});l.sort((a,b)=>a.name.localeCompare(b.name,'es'));athSave(l);athSet(id);
+}
+async function editAth(){
+  const id=ATH();if(!id)return;const l=athList(),a=l.find(x=>x.id===id);if(!a)return;
+  const n=prompt(`Nuevo nombre para ${a.name}.\nPara borrarlo escribe BORRAR.`,a.name);if(n==null)return;
+  if(n.trim().toUpperCase()==='BORRAR'){
+    const mine=(ALL.length?ALL:await IDB.all().catch(()=>[])||[]).filter(o=>o.ath===id);
+    if(!confirm(`¿Borrar a ${a.name} y sus ${mine.length} evaluaciones guardadas? No se puede deshacer.`))return;
+    for(const o of mine)try{await IDB.del(o.at)}catch(e){}
+    ALL=ALL.filter(o=>o.ath!==id);athSave(l.filter(x=>x.id!==id));athSet('');return;
+  }
+  if(n.trim()){a.name=n.trim().slice(0,40);athSave(l);fillAth()}
+}
+async function showAth(){
+  const id=ATH(),v=$('#athView');if(!v)return;
+  if(!ALL.length)try{ALL=await IDB.all()||[]}catch(e){}
+  const mine=ALL.filter(o=>(o.ath||'')===id).sort((a,b)=>a.at-b.at);
+  $('#athTitle').textContent=id?athName(id):'Deportista';
+  if(!mine.length){v.innerHTML=`<p class="note" style="margin:0">${id?`Todavía no hay evaluaciones de ${esc(athName(id))}. Elígelo arriba antes de subir el video, o cámbialo después en la sección de comparación.`:'Crea un deportista con "+ Nuevo" arriba para guardar sus evaluaciones por separado y ver su progreso.'}</p>`;return}
+  const by={};for(const o of mine)(by[o.ex]??=[]).push(o);
+  v.innerHTML=`<p class="note" style="margin:0 0 12px">${mine.length} evaluaciones guardadas · desde el ${day(mine[0].at)}</p><div class="athg">${Object.entries(by).map(([ex,l])=>{
+    const sc=l.filter(o=>o.score!=null),last=sc.at(-1),prev=sc.at(-2),best=sc.length?Math.max(...sc.map(o=>o.score)):null;
+    const cnt={};for(const o of l)for(const [k,g] of Object.entries(o.iss||{}))(cnt[k]??={t:g.t,n:0}).n++;
+    const top=Object.values(cnt).sort((a,b)=>b.n-a.n).slice(0,3);
+    const spark=sc.slice(-8).map(o=>`<div><span>${o.score}</span><i style="height:${Math.max(4,o.score*0.55)}px"></i></div>`).join('');
+    const d=last&&prev?last.score-prev.score:null;
+    return `<div class="cmpbox"><h3 style="margin:0">${esc(l[0].exName||EX[ex]?.name||ex)}</h3>
+      <p class="note" style="margin:4px 0 0">${l.length} ${l.length>1?'evaluaciones':'evaluación'} · última ${last?last.score:'—'}/100${d!=null?` (<b class="dl ${d>0?'up':d<0?'dn':'eq'}">${d>0?'+':''}${d}</b> vs. la anterior)`:''} · mejor ${best??'—'}</p>
+      ${sc.length>1?`<div class="spark" aria-label="Puntuación de las últimas evaluaciones">${spark}</div>`:''}
+      ${top.length?`<p style="margin:8px 0 2px;font-weight:600">Errores que más se repiten</p>${top.map(t=>`<div class="cbh"><span>${esc(t.t)}</span><span class="note">${t.n} de ${l.length}</span></div>`).join('')}`:'<p class="note" style="margin:8px 0 0">Sin errores registrados.</p>'}
+      <div class="alist">${[...l].reverse().slice(0,6).map(o=>`<div><span>${day(o.at)}</span><b>${o.score??'—'}/100 · ${Object.keys(o.iss||{}).length} errores</b></div>`).join('')}</div></div>`}).join('')}</div>`;
+}
+$('#ath').onchange=e=>athSet(e.target.value);$('#ath2').onchange=e=>athSet(e.target.value);
+$('#athNew').onclick=newAth;$('#athEd').onclick=()=>editAth();
+fillAth();
 }
 </script>
 </body>
