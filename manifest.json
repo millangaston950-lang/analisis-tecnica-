@@ -1,1 +1,38 @@
-{"name": "GM Training Técnica", "short_name": "GM Técnica", "start_url": "./", "display": "standalone", "background_color": "#111214", "theme_color": "#d7262e", "lang": "es", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}, {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}]}
+{
+ "name": "GM Training Técnica",
+ "short_name": "GM Técnica",
+ "start_url": "./",
+ "display": "standalone",
+ "background_color": "#111214",
+ "theme_color": "#d7262e",
+ "lang": "es",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml"
+  }
+ ],
+ "id": "./",
+ "scope": "./",
+ "description": "Análisis de técnica en el gimnasio a partir de un video.",
+ "orientation": "portrait"
+}
