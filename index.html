@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Análisis de técnica</title>
+<title>GM Training Técnica</title>
 <meta name="description" content="Aplicación que analiza un video de un ejercicio de gimnasio y detecta errores de técnica y ejecución con estimación de pose en el navegador. Subes el video, elige o detecta el ejercicio (sentadilla, peso muerto, press banca, flexiones, curl, press militar, zancada, hip thrust, remo, dominadas, plancha o postura) y obtienes esqueleto sobre el video, repeticiones con luces de juez, ángulos, tempo, fatiga y correcciones. Parecido a un entrenador virtual o un analizador de forma tipo coach con IA.">
 <meta name="theme-color" content="#d7262e"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -99,8 +99,8 @@ pre,.scroll{overflow-x:auto}
 <body>
 <div class="bar"></div>
 <header class="band"><div class="wrap">
-  <h1>Análisis de técnica en el gimnasio</h1>
-  <p class="sub">Sube un video de tu serie. La app detecta tu cuerpo cuadro a cuadro, cuenta las repeticiones, mide ángulos, tempo y fatiga, y señala cada error de técnica con su corrección. El video se procesa en tu dispositivo y no se sube a ningún servidor.</p>
+  <h1>GM Training Técnica</h1>
+  <p class="sub"><b>Análisis de técnica en el gimnasio.</b> Sube un video de tu serie. La app detecta tu cuerpo cuadro a cuadro, cuenta las repeticiones, mide ángulos, tempo y fatiga, y señala cada error de técnica con su corrección. El video se procesa en tu dispositivo y no se sube a ningún servidor.</p>
 </div></header>
 
 <section class="band" id="setup" style="padding-top:8px"><div class="wrap setup">
@@ -680,7 +680,7 @@ function drawOverlay(){
 function hud(cx,x0,y0,w,h,i){
   const st=liveState(i),u=w/720;cx.fillStyle='#111214';cx.fillRect(x0,y0,w,h);
   const T=(t,x,y,sz,col='#eeece6',wt=700,al='left',font='"Barlow Condensed",sans-serif')=>{cx.font=`${wt} ${sz*u}px ${font}`;cx.fillStyle=col;cx.textAlign=al;cx.fillText(t,x0+x*u,y0+y*u)};
-  T(RES.ex.name.toUpperCase(),24,46,38);
+  T('GM TRAINING TÉCNICA',24,20,14,'#d7262e',700,'left','Barlow,sans-serif');T(RES.ex.name.toUpperCase(),24,50,36);
   const done=RES.reps.filter(r=>r.e<=i),sc=done.length?Math.round(mean(done.map(r=>r.score))):null;
   T(sc==null?'--':String(sc),660,50,52,'#eeece6',700,'right');T('/100',696,50,16,'#a3a19b',400,'right','Barlow,sans-serif');
   T(st.lr?`rep ${st.lr.n} de ${RES.reps.length} · vista ${G.view==='side'?'lateral':'frontal'}`:`vista ${G.view==='side'?'lateral':'frontal'}`,24,76,18,'#a3a19b',400,'left','Barlow,sans-serif');
@@ -694,7 +694,7 @@ function hud(cx,x0,y0,w,h,i){
 function card(cx,w,h){
   const u=w/720;cx.fillStyle='#111214';cx.fillRect(0,0,w,h);cx.textAlign='left';
   const T=(t,x,y,sz,col='#eeece6',wt=700,font='"Barlow Condensed",sans-serif')=>{cx.font=`${wt} ${sz*u}px ${font}`;cx.fillStyle=col;cx.fillText(t,x*u,y*u,(720-2*x)*u)};
-  let y=90;T(`${RES.ex.name}: resumen`,40,y,44);y+=120;T(String(RES.score),40,y,120);T('/100',40+cx.measureText(String(RES.score)).width/u+10,y,28,'#a3a19b',400,'Barlow,sans-serif');
+  T('GM TRAINING TÉCNICA',40,50,20,'#d7262e',700,'Barlow,sans-serif');let y=100;T(`${RES.ex.name}: resumen`,40,y,44);y+=120;T(String(RES.score),40,y,120);T('/100',40+cx.measureText(String(RES.score)).width/u+10,y,28,'#a3a19b',400,'Barlow,sans-serif');
   y+=60;T(`${RES.reps.length} repeticiones · ${grade(RES.score)}`,40,y,24,'#40c4ec',600,'Barlow,sans-serif');y+=60;
   const g={};for(const x of RES.issues)(g[x.code]??=x);const top=Object.values(g).sort((a,b)=>b.sev-a.sev).slice(0,5);
   T(top.length?'A corregir':'Sin errores: técnica limpia',40,y,30);y+=44;
@@ -714,7 +714,7 @@ async function exportVideo(){
   const t0=performance.now();await new Promise(res=>{const k=()=>{card(cx,cw,vh+hh);performance.now()-t0<3000?requestAnimationFrame(k):res()};k()});
   rec.stop();await new Promise(r=>rec.onstop=r);vid.playbackRate=rate;
   const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download=`analisis-${RES.id}.${mime.includes('mp4')?'mp4':'webm'}`;document.body.append(a);a.click();a.remove();
+  a.href=url;a.download=`gm-training-${RES.id}.${mime.includes('mp4')?'mp4':'webm'}`;document.body.append(a);a.click();a.remove();
   note.innerHTML=`Listo. Si no se descargó solo, <a href="${url}" download="${a.download}">toca aquí para guardarlo</a> (${fmt(blob.size/1048576)} MB).`;btn.disabled=false;
 }
 $('#exp').onclick=()=>exportVideo().catch(e=>{$('#expNote').textContent='No se pudo grabar el video: '+(e.message||e);$('#exp').disabled=false});
@@ -755,7 +755,7 @@ sel.onchange=()=>{try{localStorage.setItem('gymform.ex',sel.value)}catch(e){}};
 $('#again').onclick=()=>{vid.pause();RES=null;$('#work').classList.remove('on');$('#setup').style.display='';$('#prog').classList.remove('on');fin.value='';scrollTo({top:0})};
 $('#copy').onclick=async()=>{
   const r=RES;if(!r)return;
-  const L=[`Informe de técnica: ${r.ex.name}`,`Archivo: ${fileName}`,`Puntuación: ${r.score}/100 (${grade(r.score)})`,r.reps.length?`Repeticiones: ${r.reps.length}`:'', '', 'Errores:'];
+  const L=[`GM Training Técnica · Informe: ${r.ex.name}`,`Archivo: ${fileName}`,`Puntuación: ${r.score}/100 (${grade(r.score)})`,r.reps.length?`Repeticiones: ${r.reps.length}`:'', '', 'Errores:'];
   const seen=new Set();for(const x of r.issues){if(seen.has(x.code))continue;seen.add(x.code);L.push(`- [${SEV[x.sev]}] ${x.title}: ${x.detail} Corrección: ${x.fix}`)}
   if(!seen.size)L.push('- Ninguno detectado');
   L.push('','Evaluaciones:');for(const e of r.ev)L.push(`- ${e.n}: ${e.txt??(e.v==null?'n/d':e.v+'/100')}. ${e.d}`);

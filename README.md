@@ -1,4 +1,6 @@
-# Análisis de técnica en el gimnasio
+# GM Training Técnica
+
+Análisis de técnica en el gimnasio.
 
 App web que analiza un video de un ejercicio y detecta errores de técnica, directamente en el navegador del teléfono (el video no sale del dispositivo).
 
