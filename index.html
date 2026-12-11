@@ -112,6 +112,8 @@ pre,.scroll{overflow-x:auto}
 .spark{display:flex;align-items:flex-end;gap:4px;height:70px;margin:10px 0 4px}.spark div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--mut)}.spark i{display:block;width:100%;max-width:34px;border-radius:4px 4px 0 0;background:var(--blue)}.spark div:last-child i{background:var(--red)}
 .alist{display:grid;gap:4px;margin-top:10px}.arow{display:flex;justify-content:space-between;gap:10px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;padding:10px 4px;font:inherit;font-size:14px;text-align:left;cursor:pointer;min-height:44px;align-items:center}.arow:hover{background:light-dark(#efece4,#24252a)}
 .viewbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--blue);color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:14px}.viewbar .btn{background:#fff;color:#16171a;border-color:#fff}
+.exw input{width:100%;min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--pan);color:inherit;padding:0 12px;font:inherit}
+.exmsg{margin:6px 0 0}.exmsg:empty{display:none}.exnew{display:grid;gap:8px;margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:8px}
 .cmpbox{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:16px}
 .cmp2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-bottom:14px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
@@ -154,7 +156,10 @@ pre,.scroll{overflow-x:auto}
       <p class="note" style="margin:8px 0 0">Cada deportista tiene su propio historial y sus comparaciones.</p>
     </div>
     <div class="card">
-      <label class="l" for="ex">Ejercicio</label>
+      <label class="l" for="exq">Ejercicio</label>
+      <div class="exw"><input id="exq" type="search" list="exlist" placeholder="Escribe el ejercicio (ej.: remo al mentón)" autocomplete="off"><div class="note exmsg" id="exmsg"></div></div>
+      <datalist id="exlist"></datalist>
+      <label class="note" for="ex" style="display:block;margin:10px 0 4px">o elígelo de la lista</label>
       <select id="ex"></select>
       <p class="note" style="margin:8px 0 0">En automático la app lo reconoce por el patrón de movimiento; puedes cambiarlo después sin volver a procesar.</p>
     </div>
@@ -347,17 +352,90 @@ lateral:{name:'Elevaciones laterales',key:'abd',joint:'hombro (abducción)',peak
   const kr=c.rng('knee',r.s,r.e),hb=c.rng('hipYm',r.s,r.e)*100;if(kr>16||hb>4)I.push(c.iss('swing','ctl',2,c.argmin('knee',r.s,r.e),'Usas impulso del cuerpo',`Rodillas ${kr|0}° · cadera ${fmt(hb)} cm.`,'Cuerpo quieto: si necesitas rebotar, el peso es excesivo.',['kn','hip']));
   if(r.ecc<0.9)I.push(c.iss('fastecc','ctl',1,r.e,'Bajada demasiado rápida',`Fase excéntrica de ${fmt(r.ecc,2)} s.`,'Baja en unos 2 segundos: es la fase que más estimula el deltoides.',['el']));
   return I}},
+uprightrow:{name:'Remo al mentón',key:'abd',joint:'hombro (elevación del codo)',peak:'max',first:'con',hi:['el','sh','hip'],checks(r,c){const I=[],p=r.p;
+  const a=c.v('abd',p);
+  if(a<65)I.push(c.iss('low','rom',2,p,'Los codos no suben lo suficiente',`Los brazos se elevan hasta ${a|0}°.`,'Sube hasta que los codos queden a la altura de los hombros.',['el','sh']));
+  if(a>105)I.push(c.iss('high','pos',2,p,'Codos por encima del hombro',`Los brazos llegan a ${a|0}°.`,'Para con los codos a la altura de los hombros: más arriba aumenta el riesgo de pinzamiento en el hombro. Un agarre más ancho ayuda.',['el','sh']));
+  if(c.v('wrVis',p)>=.6){const w=c.v('wrOverEl',p);if(w>5)I.push(c.iss('wrlead','pos',1,p,'Las manos suben más que los codos',`Las muñecas quedan ${fmt(w)} cm por encima de los codos.`,'Los codos guían el movimiento y quedan siempre más altos que las manos.',['wr','el']))}
+  const as=c.v('abdAsym',p);if(as>12)I.push(c.iss('asym','pos',2,p,'Un brazo sube más que el otro',`Diferencia de ${as|0}° entre brazos arriba.`,'Mantén la barra nivelada y sube los dos codos a la vez.',['el']));
+  const b=c.v('abd',r.s);if(b>40)I.push(c.iss('bottom','rom',1,r.s,'No bajas del todo',`Los brazos empiezan a ${b|0}°.`,'Baja hasta extender los brazos en cada repetición.',['el','sh']));
+  const kr=c.rng('knee',r.s,r.e),hb=c.rng('hipYm',r.s,r.e)*100,lr=c.rng('lean',r.s,r.e);if(kr>16||hb>4||lr>10)I.push(c.iss('swing','ctl',2,c.argmin('knee',r.s,r.e),'Usas impulso del cuerpo',`Rodillas ${kr|0}° · cadera ${fmt(hb)} cm · tronco ${lr|0}°.`,'Cuerpo quieto y abdomen firme: si necesitas impulso, baja el peso.',['kn','hip']));
+  if(r.ecc<0.8)I.push(c.iss('fastecc','ctl',1,r.e,'Bajada demasiado rápida',`Fase excéntrica de ${fmt(r.ecc,2)} s.`,'Baja controlando en 1,5–2 s.',['el']));
+  return I}},
+frontraise:{name:'Elevaciones frontales',key:'flare',joint:'hombro (flexión)',peak:'max',first:'con',hi:['el','sh','hip'],checks(r,c){const I=[],p=r.p;
+  const a=c.v('flare',p);
+  if(a<75)I.push(c.iss('low','rom',2,p,'No llegas a la altura del hombro',`Los brazos suben hasta ${a|0}°.`,'Sube hasta que los brazos queden paralelos al suelo.',['el','sh']));
+  if(a>110)I.push(c.iss('high','pos',1,p,'Subes por encima del hombro',`Los brazos llegan a ${a|0}°.`,'Para a la altura de los hombros salvo que tu entrenador indique otra cosa.',['el','sh']));
+  const as=c.v('flareAsym',p);if(as>12)I.push(c.iss('asym','pos',2,p,'Un brazo sube más que el otro',`Diferencia de ${as|0}° entre brazos arriba.`,'Usa un peso que puedas subir parejo.',['el']));
+  const sh=c.v('shrug',p)-c.v('shrug',r.s);if(sh>3)I.push(c.iss('shrug','pos',2,p,'Encoges los hombros',`Los hombros suben ${fmt(sh)} cm al elevar.`,'Hombros abajo y atrás durante todo el movimiento.',['sh']));
+  const el=c.v('elbowMin',p);if(el<140)I.push(c.iss('bent','pos',1,p,'Codos demasiado flexionados',`Codo a ${el|0}° arriba.`,'Brazos casi extendidos con una flexión leve y fija.',['el']));
+  const kr=c.rng('knee',r.s,r.e),hb=c.rng('hipYm',r.s,r.e)*100,lr=c.rng('lean',r.s,r.e);if(kr>16||hb>4||lr>8)I.push(c.iss('swing','ctl',2,c.argmax('lean',r.s,r.e),'Usas impulso del cuerpo',`Rodillas ${kr|0}° · cadera ${fmt(hb)} cm · tronco ${lr|0}°.`,'Cuerpo quieto: si te balanceas hacia atrás para subir, el peso es excesivo.',['sh','hip']));
+  if(r.ecc<0.9)I.push(c.iss('fastecc','ctl',1,r.e,'Bajada demasiado rápida',`Fase excéntrica de ${fmt(r.ecc,2)} s.`,'Baja en unos 2 segundos.',['el']));
+  return I}},
+triceps:{name:'Extensión de tríceps',key:'elbow',joint:'codo',peak:'max',first:'con',hi:['sh','el','wr'],checks(r,c){const I=[],p=r.p;
+  const e=c.v('elbow',p);if(e<155)I.push(c.iss('lockout','rom',2,p,'No extiendes el brazo por completo',`El codo llega a ${e|0}°.`,'Extiende hasta bloquear el codo y aprieta el tríceps un instante.',['el']));
+  const b=Math.min(c.v('elbow',r.s),c.v('elbow',r.e));if(b>100)I.push(c.iss('short','rom',1,r.s,'Recorrido corto',`El codo solo se flexiona hasta ${b|0}°.`,'Flexiona el codo hasta unos 90° o menos en cada repetición.',['el']));
+  const m=c.rng('flare',r.s,r.e);if(m>15)I.push(c.iss('elbowmove','pos',m>25?3:2,c.argmax('flare',r.s,r.e),'Los codos se mueven',`El brazo cambia ${m|0}° respecto al tronco.`,'Codos fijos: solo se mueve el antebrazo. Si no puedes, baja el peso.',['el','sh']));
+  const lr=c.rng('lean',r.s,r.e);if(lr>10)I.push(c.iss('swing','pos',2,c.argmax('lean',r.s,r.e),'Usas el tronco para empujar',`El tronco se mueve ${lr|0}°.`,'Tronco quieto y abdomen firme.',['sh','hip']));
+  if(r.ecc<0.8)I.push(c.iss('fastecc','ctl',1,r.e,'Vuelta demasiado rápida',`Fase excéntrica de ${fmt(r.ecc,2)} s.`,'Vuelve controlando en 1,5–2 s.',['el']));
+  return I}},
+rdl:{name:'Peso muerto rumano',key:'hip',joint:'cadera',peak:'min',first:'ecc',hi:['sh','hip','kn'],checks(r,c){const I=[],p=r.p;
+  const k=c.v('knee',p);if(c.view==='side'&&k<135)I.push(c.iss('squat','pos',2,p,'Flexionas demasiado las rodillas',`Rodilla a ${k|0}° abajo: se parece a una sentadilla.`,'Rodillas apenas flexionadas y fijas; lleva la cadera hacia atrás.',['kn','hip']));
+  const h=c.v('hip',p);if(h>125)I.push(c.iss('depth','rom',1,p,'Poco recorrido de cadera',`La cadera solo se flexiona hasta ${h|0}°.`,'Lleva la cadera atrás hasta sentir el estiramiento del femoral, con la espalda neutra.',['hip']));
+  const t=Math.min(c.v('hip',r.s),c.v('hip',r.e));if(t<160)I.push(c.iss('lockout','rom',1,r.e,'No extiendes la cadera arriba',`La cadera termina a ${t|0}°.`,'Termina de pie, glúteos apretados.',['hip']));
+  if(c.view==='side'){
+    const bx=c.maxAbs('barX',r.s,r.e);if(bx>0.25)I.push(c.iss('barpath','pos',2,c.argmaxAbs('barX',r.s,r.e),'La barra se aleja del cuerpo',`Las manos se separan del medio del pie un ${Math.round(bx*100)} % del largo de la pierna.`,'Desliza la barra pegada a los muslos.',['wr','an']));
+    const le=c.min('lean',r.s,r.e);if(le<-12)I.push(c.iss('hyper','pos',2,c.argmin('lean',r.s,r.e),'Te echas hacia atrás arriba',`El tronco se va ${Math.abs(le)|0}° hacia atrás.`,'Arriba quédate vertical, sin arquear la zona lumbar.',['sh','hip']));
+    const hd=c.max('neck',r.s,r.e);if(hd>45)I.push(c.iss('neck','pos',1,c.argmax('neck',r.s,r.e),'Cuello fuera de la línea neutra',`La cabeza se desvía ${hd|0}° de la línea del tronco.`,'Mira al suelo unos metros por delante.',['ear','sh']));
+  }
+  if(r.ecc<0.8)I.push(c.iss('fastecc','ctl',1,p,'Bajada demasiado rápida',`Fase excéntrica de ${fmt(r.ecc,2)} s.`,'Baja en 2 s sintiendo el estiramiento.',['hip']));
+  return I}},
+dips:{name:'Fondos',key:'elbow',joint:'codo',peak:'min',first:'ecc',hi:['sh','el','wr'],checks(r,c){const I=[],p=r.p;
+  const e=c.v('elbow',p);if(e>100)I.push(c.iss('depth','rom',2,p,'No bajas lo suficiente',`El codo solo llega a ${e|0}°.`,'Baja hasta que el brazo quede paralelo al suelo (codo a unos 90°).',['el']));
+  if(e<55)I.push(c.iss('deep','pos',1,p,'Bajas demasiado',`Codo a ${e|0}°.`,'Bajar tanto carga mucho el hombro: para con el codo a unos 90°.',['el','sh']));
+  const t=Math.min(c.v('elbow',r.s),c.v('elbow',r.e));if(t<155)I.push(c.iss('lockout','rom',1,r.e,'No extiendes arriba',`Codos a ${t|0}° arriba.`,'Extiende los brazos por completo arriba.',['el']));
+  const kr=c.rng('knee',r.s,r.e);if(kr>25)I.push(c.iss('kip','pos',1,p,'Balanceo de piernas',`Las rodillas cambian ${kr|0}°.`,'Piernas quietas: sube solo con brazos y pecho.',['kn','hip']));
+  if(r.ecc<0.6)I.push(c.iss('fastecc','ctl',1,p,'Bajada demasiado rápida',`Excéntrica de ${fmt(r.ecc,2)} s.`,'Baja en 1,5–2 s.',['el']));
+  return I}},
+pulldown:{name:'Jalón al pecho',key:'elbow',joint:'codo',peak:'min',first:'con',hi:['sh','el','wr'],checks(r,c){const I=[],p=r.p;
+  const e=c.v('elbow',p);if(e>95)I.push(c.iss('depth','rom',2,p,'La barra no llega al pecho',`El codo solo se flexiona hasta ${e|0}°.`,'Lleva la barra hasta la parte alta del pecho, codos hacia abajo y atrás.',['el']));
+  const t=Math.min(c.v('elbow',r.s),c.v('elbow',r.e));if(t<150)I.push(c.iss('top','rom',1,r.s,'No estiras los brazos arriba',`Codo a ${t|0}° arriba.`,'Deja subir la barra hasta casi extender los brazos.',['el']));
+  const lr=c.rng('lean',r.s,r.e);if(lr>15)I.push(c.iss('swing','pos',lr>25?3:2,c.argmax('lean',r.s,r.e),'Te balanceas hacia atrás',`El tronco se mueve ${lr|0}° en cada repetición.`,'Inclínate un poco atrás y mantén ese ángulo fijo; tira con la espalda, no con el peso del cuerpo.',['sh','hip']));
+  if(r.ecc<0.8)I.push(c.iss('fastecc','ctl',1,r.e,'Subida de la barra sin control',`Fase excéntrica de ${fmt(r.ecc,2)} s.`,'Deja subir la barra en 2 s.',['el']));
+  return I}},
 plank:{name:'Plancha (isométrico)',key:'sag',joint:'cadera',hold:true},
 posture:{name:'Evaluación postural (de pie)',key:'lean',joint:'tronco',stat:true}
 };
 for(const [k,e] of Object.entries(EX))e.id=k;
+// variantes que se analizan igual que su ejercicio base, y palabras para encontrarlos escribiendo
+const ALIAS=[['squat','goblet','Sentadilla goblet'],['squat','sumo','Sentadilla sumo'],['squat','front','Sentadilla frontal'],['squat','smith','Sentadilla en Smith'],['squat','hack','Sentadilla hack'],['squat','press','Prensa de piernas'],
+ ['lunge','bulg','Sentadilla búlgara'],['lunge','back','Zancada hacia atrás'],['deadlift','sumo','Peso muerto sumo'],['rdl','db','Peso muerto rumano con mancuernas'],
+ ['bench','incl','Press inclinado'],['bench','db','Press de banca con mancuernas'],['ohp','db','Press de hombros con mancuernas'],['ohp','arnold','Press Arnold'],
+ ['row','db','Remo con mancuerna'],['row','pendlay','Remo Pendlay'],['curl','ham','Curl martillo'],['curl','bar','Curl con barra'],['curl','cable','Curl en polea'],
+ ['triceps','fr','Press francés'],['triceps','cable','Extensión de tríceps en polea'],['triceps','oh','Extensión de tríceps sobre la cabeza'],
+ ['lateral','cable','Elevaciones laterales en polea'],['hipthrust','bridge','Puente de glúteos'],['pullup','chin','Dominadas supinas'],['uprightrow','db','Remo al mentón con mancuernas'],['dips','bench','Fondos en banco']];
+const KW={squat:'sentadilla squat',deadlift:'peso muerto deadlift convencional',bench:'press banca pecho plano bench',pushup:'flexiones lagartijas push up',curl:'curl biceps bicep',ohp:'press militar hombro hombros overhead',
+ lunge:'zancada estocada lunge',hipthrust:'hip thrust gluteo gluteos',row:'remo espalda',pullup:'dominadas dominada pull up chin',lateral:'elevaciones laterales vuelos laterales lateral raise',
+ uprightrow:'remo al menton remo al cuello remo vertical upright row',frontraise:'elevaciones frontales vuelos frontales front raise',triceps:'triceps tricep extension frances copa polea pushdown patada',
+ rdl:'peso muerto rumano rdl piernas rigidas stiff',dips:'fondos paralelas dips',pulldown:'jalon al pecho jalon dorsal polea al pecho lat pulldown',plank:'plancha isometrico plank',posture:'postura postural de pie'};
+const PATTERN={squat:'Sentadilla (rodillas y cadera)',deadlift:'Peso muerto (bisagra desde el suelo)',rdl:'Peso muerto rumano (bisagra de cadera)',bench:'Press acostado',pushup:'Flexiones',curl:'Curl (flexión de codo)',triceps:'Extensión de codo (tríceps)',ohp:'Press por encima de la cabeza',lunge:'Zancada (una pierna)',hipthrust:'Hip thrust / puente',row:'Remo inclinado',uprightrow:'Remo al mentón',pullup:'Dominadas',pulldown:'Jalón',dips:'Fondos',lateral:'Elevación lateral de brazos',frontraise:'Elevación frontal de brazos',plank:'Plancha (isométrico)',posture:'Postura de pie'};
+function regEx(id,base,name){if(!EX[base]||EX[id])return;EX[id]={...EX[base],name,id,base};if(LIVE[base])LIVE[id]=LIVE[base];try{if(SPD[base])SPD[id]=SPD[base]}catch(e){}}
 const LIVE={squat:[['Rodilla','knee','°'],['Cadera','hip','°'],['Inclinación del tronco','lean','°']],deadlift:[['Cadera','hip','°'],['Rodilla','knee','°'],['Inclinación del tronco','lean','°'],['Barra vs medio pie','barMid',' cm']],
  bench:[['Codo','elbow','°'],['Apertura de codos','flare','°'],['Antebrazo vs vertical','forearm','°']],pushup:[['Codo','elbow','°'],['Apertura de codos','flare','°']],
  curl:[['Codo','elbow','°'],['Brazo vs tronco','upperArm','°'],['Inclinación del tronco','lean','°']],ohp:[['Codo','elbow','°'],['Tronco','lean','°'],['Rodilla','knee','°'],['Barra vs hombro','barSh',' cm']],
  lunge:[['Rodilla delantera','kneeMin','°'],['Inclinación del tronco','lean','°']],hipthrust:[['Cadera','hip','°'],['Rodilla','knee','°']],row:[['Codo','elbow','°'],['Tronco vs horizontal','horiz','°']],
  pullup:[['Codo','elbow','°']],lateral:[['Brazo izquierdo','abdL','°'],['Brazo derecho','abdR','°'],['Diferencia','abdAsym','°'],['Hombros vs cadera','shrug',' cm']],
+ uprightrow:[['Brazo izquierdo','abdL','°'],['Brazo derecho','abdR','°'],['Codo','elbowMin','°'],['Hombros vs cadera','shrug',' cm']],frontraise:[['Brazo vs tronco','flare','°'],['Diferencia','flareAsym','°'],['Inclinación del tronco','lean','°']],
+ triceps:[['Codo','elbow','°'],['Brazo vs tronco','flare','°']],rdl:[['Cadera','hip','°'],['Rodilla','knee','°'],['Barra vs medio pie','barMid',' cm']],dips:[['Codo','elbow','°'],['Inclinación del tronco','lean','°']],pulldown:[['Codo','elbow','°'],['Inclinación del tronco','lean','°']],
  plank:[['Tronco vs horizontal','horiz','°']],posture:[['Inclinación del tronco','lean','°']]};
-const sel=$('#ex');sel.innerHTML='<option value="auto">Detectar automáticamente</option>'+Object.entries(EX).map(([k,e])=>`<option value="${k}">${e.name}</option>`).join('');
+for(const [b,k,n] of ALIAS)regEx(b+'_'+k,b,n);
+const CK='gmt.customEx',custom=()=>{try{return JSON.parse(localStorage.getItem(CK)||'[]')}catch(e){return []}};
+for(const c of custom())regEx(c.id,c.base,c.name);
+function exOptions(v){ // lista agrupada por tipo de movimiento
+  const g={};for(const e of Object.values(EX))(g[e.base||e.id]??=[]).push(e);
+  return Object.entries(g).map(([b,l])=>`<optgroup label="${esc(PATTERN[b]||EX[b].name)}">${l.map(e=>`<option value="${e.id}"${e.id===v?' selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('');
+}
+const sel=$('#ex');const fillSel=()=>{const v=sel.value;sel.innerHTML='<option value="auto">Detectar automáticamente</option>'+exOptions(v);if(v)sel.value=v};fillSel();
 try{const s=localStorage.getItem('gymform.ex');if(s&&(s==='auto'||EX[s]))sel.value=s}catch(e){}
 
 /* ---------- carga del modelo ---------- */
@@ -502,6 +580,10 @@ function derive(){
     d.shrug=(((f.lm[23][1]+f.lm[24][1])-(f.lm[11][1]+f.lm[12][1]))/2)*mpp*100;
     const lead=(s1,e1,w1)=>Math.atan2(f.lm[e1][1]-f.lm[w1][1],Math.abs(f.lm[w1][0]-f.lm[e1][0])+1e-6)*R2D-Math.atan2(f.lm[s1][1]-f.lm[e1][1],Math.abs(f.lm[e1][0]-f.lm[s1][0])+1e-6)*R2D;
     d.wrLead=(lead(11,13,15)+lead(12,14,16))/2;d.wrVis=[15,16].every(k=>f.lm[k][0]>W*.02&&f.lm[k][0]<W*.98&&f.lm[k][1]>H*.02)?Math.min(f.lm[15][2],f.lm[16][2]):0;
+    const fL=ang(f.wl[13],f.wl[11],f.wl[23]),fR=ang(f.wl[14],f.wl[12],f.wl[24]);d.flareAsym=Math.abs(fL-fR);
+    const ax=[f.wl[12][0]-f.wl[11][0],f.wl[12][1]-f.wl[11][1],f.wl[12][2]-f.wl[11][2]],an3=Math.hypot(...ax)||1,lat=(e,s2)=>{const v=[f.wl[e][0]-f.wl[s2][0],f.wl[e][1]-f.wl[s2][1],f.wl[e][2]-f.wl[s2][2]];return Math.abs(v[0]*ax[0]+v[1]*ax[1]+v[2]*ax[2])/((Math.hypot(...v)||1)*an3)};
+    d.armLat=(lat(13,11)+lat(14,12))/2; // 1 = brazo hacia el costado, 0 = hacia adelante
+    d.wrOverEl=((f.lm[13][1]+f.lm[14][1])-(f.lm[15][1]+f.lm[16][1]))/2*mpp*100;
     d.elbowMin=Math.min(ang(f.lm[11],f.lm[13],f.lm[15]),ang(f.lm[12],f.lm[14],f.lm[16]));
     const wm=view==='front'?[(f.lm[15][0]+f.lm[16][0])/2,(f.lm[15][1]+f.lm[16][1])/2]:wr;
     d.barSh=(sh[1]-wm[1])*mpp*100;d.barMid=(wm[0]-(P(f,'heel')[0]+P(f,'toe')[0])/2)*facing*mpp*100;
@@ -518,10 +600,13 @@ function autoDetect(){
   const r=k=>pct(D.map(d=>d[k]),.95)-pct(D.map(d=>d[k]),.05);
   const rk=r('knee'),rh=r('hip'),re=r('elbow'),mh=med(D.map(d=>d.horiz));
   const ra=r('abd');if(ra>40&&ra>1.5*Math.max(rk,rh,re))return 'lateral';
+  const rf=r('flare'),fh=pct(D.map(d=>d.flare),.8),latTop=med(D.filter(d=>d.flare>=fh).map(d=>d.armLat));
+  if(rf>40&&rf>1.5*Math.max(rk,rh,re))return latTop>0.55?'lateral':'frontraise'; // brazos casi rectos que suben
+  if(re>Math.max(rk,rh)&&rf>35&&latTop>0.5&&pct(D.map(d=>d.wristUp),.95)<0.7&&med(D.map(d=>d.horiz))>=65)return 'uprightrow'; // codos que suben hacia los costados con el codo flexionado
   if(Math.max(rk,rh,re)<22)return mh<35?'plank':'posture';
   if(mh<35){if(re>=rh&&re>=rk)return med(D.map(d=>d.wristUp))>0.3?'bench':'pushup';return 'hipthrust'}
   if(re>rk&&re>rh){
-    if(pct(D.map(d=>d.wristUp),.1)>0.5)return 'pullup';
+    if(pct(D.map(d=>d.wristUp),.1)>0.5)return r('hipYm')<0.05?'pulldown':'pullup';
     if(mh<65)return 'row';
     if(pct(D.map(d=>d.wristUp),.95)>0.7)return 'ohp';
     return 'curl'}
@@ -531,7 +616,8 @@ function autoDetect(){
 }
 
 /* ---------- repeticiones ---------- */
-const SPD={squat:'hipYm',deadlift:'barYm',bench:'barYm',pushup:'shYm',curl:'barYm',ohp:'barYm',lunge:'hipYm',hipthrust:'hipYm',row:'barYm',pullup:'shYm',lateral:'barYm'};
+const SPD={squat:'hipYm',deadlift:'barYm',bench:'barYm',pushup:'shYm',curl:'barYm',ohp:'barYm',lunge:'hipYm',hipthrust:'hipYm',row:'barYm',pullup:'shYm',lateral:'barYm',uprightrow:'barYm',frontraise:'barYm',triceps:'barYm',rdl:'barYm',dips:'shYm',pulldown:'barYm'};
+for(const e of Object.values(EX))if(e.base&&!SPD[e.id])SPD[e.id]=SPD[e.base];
 function findReps(ex){
   const s0=D.map(d=>d[ex.key]),sg=ex.peak==='min'?1:-1;
   const kk=Math.max(1,Math.round(FPS*.15)),mdn=s0.map((_,i)=>{const w=s0.slice(Math.max(0,i-kk),i+kk+1).sort((a,b)=>a-b);return w[w.length>>1]});
@@ -656,13 +742,15 @@ function render(){
   const r=RES,ex=r.ex;
   const facts=r.kind==='reps'?[[r.reps.length,'repeticiones'],[r.issues.length,'errores'],[r.reps.length?fmt(mean(r.reps.map(x=>x.ecc+x.con)))+' s':'—','por repetición']]:r.kind==='hold'?[[fmt(r.hold)+' s','en posición'],[r.issues.length,'errores'],[G.view==='side'?'Lateral':'Frontal','vista']]:[[r.issues.length,'hallazgos'],[G.view==='side'?'Lateral':'Frontal','vista'],[fmt(F.at(-1).t)+' s','video']];
   $('#panel').innerHTML=`
-    <label class="l" for="ex2">Ejercicio</label><select id="ex2">${Object.entries(EX).map(([k,e])=>`<option value="${k}"${k===r.id?' selected':''}>${e.name}</option>`).join('')}</select>
+    <label class="l" for="ex2">Ejercicio</label><select id="ex2">${exOptions(r.id)}</select>
+    <div class="exw" style="margin-top:8px"><input id="exq2" type="search" list="exlist" placeholder="¿No es este? Escríbelo aquí" autocomplete="off" aria-label="Escribir el ejercicio"><div class="note exmsg" id="exmsg2"></div></div>
     <p class="note" style="margin:6px 0 16px">${r.auto?'Detectado automáticamente. ':''}Vista ${G.view==='side'?'lateral':'frontal'} · lado ${G.S==='L'?'izquierdo':'derecho'} analizado.</p>
     <div class="score"><div class="num">${(r.kind==='reps'&&!r.reps.length)||(r.kind==='hold'&&!r.hold)?'—':r.score}<small>/100</small></div><div class="grade">${r.kind==='reps'&&!r.reps.length?'Sin repeticiones detectadas':grade(r.score)}</div></div>
     <div class="facts">${facts.map(([b,s])=>`<div><b>${esc(b)}</b><span>${s}</span></div>`).join('')}</div>
     ${r.reps.length?`<div class="jh" style="margin-top:18px"><span>Rep</span><span title="Rango">R</span><span title="Postura">P</span><span title="Control">C</span><span>Rango · Postura · Control</span></div>
     <div class="judges">${r.reps.map(x=>`<button class="jr" data-f="${x.s}"><b>${x.n}</b>${['rom','pos','ctl'].map(k=>`<i class="lt${x.light[k]?'':' f'}" title="${CAT[k]}"></i>`).join('')}<small>${x.score}/100 · ${x.iss.length?esc(x.iss[0].title):'Válida'}</small></button>`).join('')}</div>`:''}`;
   $('#ex2').onchange=e=>run(e.target.value,false);
+  mountPicker('#exq2','#exmsg2',id=>run(id,false));
   // errores
   const g={};for(const x of r.issues){(g[x.code]??={...x,reps:[],n:0,worst:x}).n++;if(x.rep)g[x.code].reps.push(x.rep);if(x.sev>g[x.code].worst.sev)g[x.code].worst=x}
   const list=Object.values(g).sort((a,b)=>b.worst.sev-a.worst.sev||b.n-a.n);
@@ -1033,6 +1121,45 @@ async function openSaved(at){
   $('#work .wrap').prepend(bar);
   $('#work').scrollIntoView({block:'start'});
 }
+
+/* ---------- escribir el ejercicio ---------- */
+const norm=t=>String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const STOP=new Set(['de','del','con','al','a','en','la','el','los','las','y','para','por','un','una']);
+function findEx(q){
+  const qw=norm(q).split(' ').filter(w=>w&&!STOP.has(w));if(!qw.length)return null;
+  let best=null;
+  for(const e of Object.values(EX)){
+    const hay=norm(e.name+' '+(KW[e.id]||'')+' '+(KW[e.base]||'')).split(' ');
+    const nameW=norm(e.name).split(' ').filter(w=>!STOP.has(w));
+    const hit=w=>hay.some(h=>h===w||(w.length>3&&(h.startsWith(w)||w.startsWith(h))&&Math.min(h.length,w.length)>3));
+    const sc=qw.filter(hit).length/qw.length,exact=norm(e.name)===norm(q)?1:0,cover=nameW.filter(w=>qw.some(x=>x===w||(x.length>3&&w.startsWith(x)))).length/(nameW.length||1);
+    const score=exact*10+sc*2+cover;
+    if(sc>=0.5&&(!best||score>best.score))best={e,score,full:sc===1};
+  }
+  return best;
+}
+function mountPicker(inp,msg,onPick){
+  const I=$(inp),M=$(msg);if(!I)return;
+  const go=()=>{
+    const q=I.value.trim();if(!q){M.innerHTML='';return}
+    const b=findEx(q);
+    const opts=Object.keys(PATTERN).map(k=>`<option value="${k}">${esc(PATTERN[k])}</option>`).join('');
+    const nw=`<div class="exnew"><span>Guardar <b>«${esc(q)}»</b> como ejercicio nuevo. ¿A qué movimiento se parece?</span><select class="exbase">${opts}</select><button class="btn" type="button">Guardar y usar</button></div>`;
+    if(b&&(b.full||norm(b.e.name)===norm(q))){M.innerHTML=`Se analizará como <b>${esc(b.e.name)}</b>.`;onPick(b.e.id);return}
+    M.innerHTML=(b?`Lo más parecido es <b>${esc(b.e.name)}</b>. <button class="btn" type="button" data-use="${b.e.id}" style="min-height:34px;margin-left:4px">Usar este</button>`:`No conozco «${esc(q)}».`)+nw;
+    const u=M.querySelector('[data-use]');if(u)u.onclick=()=>{M.innerHTML=`Se analizará como <b>${esc(b.e.name)}</b>.`;onPick(b.e.id)};
+    if(b)M.querySelector('.exbase').value=b.e.base||b.e.id;
+    M.querySelector('.exnew .btn').onclick=()=>{
+      const base=M.querySelector('.exbase').value,id=base+'_u'+Date.now().toString(36),l=custom();l.push({id,base,name:q.slice(0,50)});
+      try{localStorage.setItem(CK,JSON.stringify(l))}catch(e){}
+      regEx(id,base,q.slice(0,50));fillSel();fillList();M.innerHTML=`Guardado: <b>${esc(q)}</b> (se analiza como ${esc(PATTERN[base])}).`;onPick(id);
+    };
+  };
+  I.onchange=go;I.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};
+}
+function fillList(){$('#exlist').innerHTML=Object.values(EX).map(e=>`<option value="${esc(e.name)}">`).join('')}
+fillList();
+mountPicker('#exq','#exmsg',id=>{sel.value=id;sel.onchange&&sel.onchange()});
 $('#ath').onchange=e=>athSet(e.target.value);$('#ath2').onchange=e=>athSet(e.target.value);
 $('#athNew').onclick=newAth;$('#athEd').onclick=()=>editAth();
 fillAth();
