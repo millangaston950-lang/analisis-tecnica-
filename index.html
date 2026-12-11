@@ -110,7 +110,8 @@ pre,.scroll{overflow-x:auto}
 .athrow{display:flex;gap:8px}.athrow select{flex:1;min-width:0}
 .athg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
 .spark{display:flex;align-items:flex-end;gap:4px;height:70px;margin:10px 0 4px}.spark div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--mut)}.spark i{display:block;width:100%;max-width:34px;border-radius:4px 4px 0 0;background:var(--blue)}.spark div:last-child i{background:var(--red)}
-.alist{display:grid;gap:6px;margin-top:10px}.alist div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:5px 0;font-size:14px}
+.alist{display:grid;gap:4px;margin-top:10px}.arow{display:flex;justify-content:space-between;gap:10px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;padding:10px 4px;font:inherit;font-size:14px;text-align:left;cursor:pointer;min-height:44px;align-items:center}.arow:hover{background:light-dark(#efece4,#24252a)}
+.viewbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--blue);color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:14px}.viewbar .btn{background:#fff;color:#16171a;border-color:#fff}
 .cmpbox{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:16px}
 .cmp2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-bottom:14px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
@@ -387,7 +388,7 @@ async function newPose(){ // reinicia el motor sin quedarse esperando si el ante
   if(!ok||!p)throw new Error('STALL');return p;
 }
 async function extract(file){
-  fileName=file.name;F=[];
+  fileName=file.name;FILEOBJ=file;F=[];
   const md=once(vid,'loadedmetadata');vid.src=URL.createObjectURL(file);
   if(!await wait(md,15000))throw new Error('El teléfono no pudo abrir este video. Prueba grabarlo de nuevo con la cámara normal (no en cámara lenta ni en 4K).');
   if(!isFinite(vid.duration)){vid.currentTime=1e7;await wait(once(vid,'seeked'),4000)}
@@ -799,10 +800,12 @@ function goto(fi){vid.pause();vid.currentTime=F[fi].t;stage.scrollIntoView({beha
 /* ---------- flujo ---------- */
 function run(id,auto){
   RES=analyze(id);RES.auto=auto;render();
+  if(VIEW){showCmp(0);return} // mirando un análisis guardado: solo se recalcula, no se guarda de nuevo
   saveHist();
   const tok=++CMPTOK;CMPTXT=[];$('#cmp').innerHTML='<p class="note">Preparando la comparación…</p>';CHAIN=CHAIN.then(()=>saveEval(tok)).catch(()=>{});
 }
 async function handle(file){
+  VIEW=null;$('#viewBar')?.remove();
   if(!file||!file.type.startsWith('video'))return prog(0,'Ese archivo no es un video.');
   $('#work').classList.remove('on');$('#drop').style.pointerEvents='none';
   try{
@@ -820,7 +823,7 @@ fin.onchange=()=>handle(fin.files[0]);
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');handle(e.dataTransfer.files[0])};
 sel.onchange=()=>{try{localStorage.setItem('gymform.ex',sel.value)}catch(e){}};
-$('#again').onclick=()=>{vid.pause();RES=null;$('#work').classList.remove('on');$('#setup').style.display='';$('#prog').classList.remove('on');fin.value='';scrollTo({top:0})};
+$('#again').onclick=()=>{vid.pause();RES=null;VIEW=null;$('#viewBar')?.remove();$('#work').classList.remove('on');$('#setup').style.display='';$('#prog').classList.remove('on');fin.value='';scrollTo({top:0})};
 $('#copy').onclick=async()=>{
   const r=RES;if(!r)return;
   const L=[`GM Training Técnica · Informe: ${r.ex.name}`,`Archivo: ${fileName}`,`Puntuación: ${r.score}/100 (${grade(r.score)})`,r.reps.length?`Repeticiones: ${r.reps.length}`:'', '', 'Errores:'];
@@ -849,9 +852,26 @@ showHist();
 
 /* ---------- comparación entre evaluaciones (fotos de cada error + barras) ---------- */
 let CMPTOK=0,CHAIN=Promise.resolve(),CMPTXT=[],CUR=null,PREVS=[];
-const IDB={p:null,open(){return this.p??=new Promise((ok,ko)=>{const q=indexedDB.open('gmtraining',1);q.onupgradeneeded=()=>q.result.createObjectStore('evals',{keyPath:'at'});q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)})},
-  async run(mode,fn){const db=await this.open();return new Promise((ok,ko)=>{const t=db.transaction('evals',mode),r=fn(t.objectStore('evals'));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>ko(t.error)})},
-  all(){return this.run('readonly',s=>s.getAll())},put(v){return this.run('readwrite',s=>s.put(v))},del(k){return this.run('readwrite',s=>s.delete(k))}};
+const IDB={p:null,open(){return this.p??=new Promise((ok,ko)=>{const q=indexedDB.open('gmtraining',2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('evals'))d.createObjectStore('evals',{keyPath:'at'});if(!d.objectStoreNames.contains('full'))d.createObjectStore('full',{keyPath:'at'})};q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)})},
+  async run(mode,fn,st='evals'){const db=await this.open();return new Promise((ok,ko)=>{const t=db.transaction(st,mode),r=fn(t.objectStore(st));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>ko(t.error)})},
+  all(){return this.run('readonly',s=>s.getAll())},put(v){return this.run('readwrite',s=>s.put(v))},
+  del(k){return this.run('readwrite',s=>s.delete(k)).then(()=>this.run('readwrite',s=>s.delete(k),'full').catch(()=>{}))},
+  getFull(k){return this.run('readonly',s=>s.get(k),'full')},putFull(v){return this.run('readwrite',s=>s.put(v),'full')},
+  fullKeys(){return this.run('readonly',s=>s.getAllKeys(),'full')}};
+let FILEOBJ=null,VIEW=null;
+async function saveFull(rec){ // análisis completo: video + puntos del cuerpo de cada cuadro, para volver a abrirlo tal cual
+  try{navigator.storage?.persist?.()}catch(e){}
+  const full={at:rec.at,id:RES.id,auto:!!RES.auto,file:fileName,W,H,FPS,F:F.map(f=>({t:f.t,lm:f.lm,wl:f.wl})),video:FILEOBJ};
+  for(let k=0;k<6;k++){
+    try{await IDB.putFull(full);return true}catch(e){
+      // sin espacio: se borra el video guardado más antiguo y se reintenta; al final se guarda sin video
+      const keys=(await IDB.fullKeys().catch(()=>[])||[]).filter(x=>x!==rec.at).sort((a,b)=>a-b);
+      if(keys.length&&k<5){const o=await IDB.getFull(keys[0]).catch(()=>null);if(o&&o.video){o.video=null;await IDB.putFull(o).catch(()=>{})}else await IDB.run('readwrite',s=>s.delete(keys[0]),'full').catch(()=>{})}
+      else full.video=null;
+    }
+  }
+  return false;
+}
 const num=v=>Number.isFinite(v)?v:null;
 function summarize(R){
   const n=R.kind==='reps'?R.reps.length:1,iss={};
@@ -887,6 +907,7 @@ async function saveEval(tok){
   const same=o=>o.file===rec.file&&rec.at-o.at<15*60e3;
   for(const o of all.filter(same))try{await IDB.del(o.at)}catch(e){}
   all=all.filter(o=>!same(o));
+  await saveFull(rec);
   try{await IDB.put(rec)}catch(e){try{for(const g of Object.values(rec.iss))g.img=null;rec.ref=null;await IDB.put(rec)}catch(e2){}}
   const old=all.sort((a,b)=>b.at-a.at).slice(79);for(const o of old)try{await IDB.del(o.at)}catch(e){}
   if(tok!==CMPTOK)return;
@@ -989,7 +1010,28 @@ async function showAth(){
       <p class="note" style="margin:4px 0 0">${l.length} ${l.length>1?'evaluaciones':'evaluación'} · última ${last?last.score:'—'}/100${d!=null?` (<b class="dl ${d>0?'up':d<0?'dn':'eq'}">${d>0?'+':''}${d}</b> vs. la anterior)`:''} · mejor ${best??'—'}</p>
       ${sc.length>1?`<div class="spark" aria-label="Puntuación de las últimas evaluaciones">${spark}</div>`:''}
       ${top.length?`<p style="margin:8px 0 2px;font-weight:600">Errores que más se repiten</p>${top.map(t=>`<div class="cbh"><span>${esc(t.t)}</span><span class="note">${t.n} de ${l.length}</span></div>`).join('')}`:'<p class="note" style="margin:8px 0 0">Sin errores registrados.</p>'}
-      <div class="alist">${[...l].reverse().slice(0,6).map(o=>`<div><span>${day(o.at)}</span><b>${o.score??'—'}/100 · ${Object.keys(o.iss||{}).length} errores</b></div>`).join('')}</div></div>`}).join('')}</div>`;
+      <div class="alist">${[...l].reverse().slice(0,20).map(o=>`<button class="arow" data-open="${o.at}"><span>${day(o.at)} · ${new Date(o.at).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})}</span><b>${o.score??'—'}/100 · ${Object.keys(o.iss||{}).length} errores ›</b></button>`).join('')}</div></div>`}).join('')}</div>`;
+  for(const b of v.querySelectorAll('[data-open]'))b.onclick=()=>openSaved(+b.dataset.open);
+}
+
+async function openSaved(at){
+  const rec=ALL.find(o=>o.at===at);let full=null;try{full=await IDB.getFull(at)}catch(e){}
+  if(!rec)return;
+  if(!full||!full.F){alert('Esta evaluación se guardó antes de que la app guardara el análisis completo. Solo está su resumen en la ficha del deportista.');return}
+  vid.pause();VIEW=at;
+  F=full.F;W=full.W;H=full.H;FPS=full.FPS;fileName=full.file;FILEOBJ=full.video||null;
+  if(full.video){const md=once(vid,'loadedmetadata');vid.src=URL.createObjectURL(full.video);await wait(md,15000)}else{vid.removeAttribute('src');vid.load()}
+  derive();
+  $('#setup').style.display='none';$('#work').classList.add('on');
+  vid.playbackRate=+$('#rate').value;sizeStage();if(full.video)await seek(0);
+  RES=analyze(full.id);RES.auto=full.auto;render();
+  CUR=rec;PREVS=ALL.filter(o=>o.ex===rec.ex&&(o.ath||'')===(rec.ath||'')&&o.at<rec.at).sort((a,b)=>b.at-a.at);showCmp(0);
+  $('#viewBar')?.remove();
+  const bar=document.createElement('div');bar.id='viewBar';bar.className='viewbar';
+  bar.innerHTML=`<span><b>Análisis guardado</b> · ${esc(athName(rec.ath||''))} · ${day(rec.at)} ${new Date(rec.at).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})}${full.video?'':' · el video no se pudo guardar (sin espacio), se ve solo el esqueleto'}</span><button class="btn" type="button">Cerrar</button>`;
+  bar.querySelector('button').onclick=()=>{bar.remove();$('#again').click()};
+  $('#work .wrap').prepend(bar);
+  $('#work').scrollIntoView({block:'start'});
 }
 $('#ath').onchange=e=>athSet(e.target.value);$('#ath2').onchange=e=>athSet(e.target.value);
 $('#athNew').onclick=newAth;$('#athEd').onclick=()=>editAth();
