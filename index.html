@@ -144,7 +144,7 @@ pre,.scroll{overflow-x:auto}
       </div>
       <input type="file" id="file" accept="video/*" hidden>
     </div>
-    <div class="prog" id="prog"><div class="track"><i id="pbar"></i></div><small id="ptxt">Preparando…</small></div>
+    <div class="prog" id="prog"><div class="track"><i id="pbar"></i></div><small id="ptxt">Preparando…</small><small id="pstall" style="display:block;margin-top:4px"></small><button class="btn" id="pstop" type="button" style="display:none;margin-top:10px">Detener y analizar lo procesado</button></div>
   </div>
   <div class="side">
     <div class="card">
@@ -362,7 +362,7 @@ try{const s=localStorage.getItem('gymform.ex');if(s&&(s==='auto'||EX[s]))sel.val
 /* ---------- carga del modelo ---------- */
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/';
 let lmk=null,last=null;
-const prog=(f,t)=>{$('#prog').classList.add('on');$('#pbar').style.width=Math.round(f*100)+'%';$('#ptxt').textContent=t};
+const prog=(f,t)=>{LASTP=Date.now();$('#prog').classList.add('on');$('#pbar').style.width=Math.round(f*100)+'%';$('#ptxt').textContent=t};
 async function getLmk(){
   if(lmk)return lmk;
   if(!window.Pose)throw new Error('No se pudo cargar el motor de visión. Revisa tu conexión y recarga la página.');
@@ -377,36 +377,49 @@ async function getLmk(){
 /* ---------- extracción de pose ---------- */
 let F=[],W=0,H=0,FPS=20,fileName='';
 const once=(el,ev)=>new Promise(r=>el.addEventListener(ev,r,{once:true}));
-const wait=(pr,ms)=>Promise.race([pr.then(()=>true),new Promise(r=>setTimeout(()=>r(false),ms))]);
+let LASTP=0,STOPQ=false,stopR=null,stopP=new Promise(r=>stopR=r);
+const wait=(pr,ms)=>Promise.race([Promise.resolve(pr).then(()=>true),new Promise(r=>setTimeout(()=>r(false),ms)),stopP.then(()=>false)]);
 async function seek(t){const p=once(vid,'seeked');vid.currentTime=t;return wait(p,4000)} // algunos teléfonos a veces no avisan: no quedarse esperando
 const fcv=document.createElement('canvas');
-async function newPose(){try{lmk&&lmk.close&&await wait(Promise.resolve(lmk.close()),2000)}catch(e){}lmk=null;return getLmk()}
+async function newPose(){ // reinicia el motor sin quedarse esperando si el anterior quedó colgado
+  const old=lmk;lmk=null;try{old&&old.close&&wait(Promise.resolve(old.close()),2000).catch(()=>{})}catch(e){}
+  let p=null;const ok=await wait(getLmk().then(x=>p=x),25000);
+  if(!ok||!p)throw new Error('STALL');return p;
+}
 async function extract(file){
   fileName=file.name;F=[];
   const md=once(vid,'loadedmetadata');vid.src=URL.createObjectURL(file);
   if(!await wait(md,15000))throw new Error('El teléfono no pudo abrir este video. Prueba grabarlo de nuevo con la cámara normal (no en cámara lenta ni en 4K).');
   if(!isFinite(vid.duration)){vid.currentTime=1e7;await wait(once(vid,'seeked'),4000)}
   const dur=vid.duration;if(!dur)throw new Error('No se pudo leer la duración del video');
-  W=vid.videoWidth;H=vid.videoHeight;FPS=Math.max(8,Math.min(24,900/dur));
+  W=vid.videoWidth;H=vid.videoHeight;FPS=Math.max(8,Math.min(20,900/dur));
   let L=await getLmk();const n=Math.floor(dur*FPS);
+  STOPQ=false;stopP=new Promise(r=>stopR=r);LASTP=Date.now();
+  const stopB=$('#pstop'),stall=$('#pstall');stopB.style.display='';stopB.disabled=false;stopB.onclick=()=>{STOPQ=true;stopB.disabled=true;stopR()};
+  const dog=setInterval(()=>{const q=(Date.now()-LASTP)/1000;stall.textContent=q>6?`Sin avance hace ${Math.round(q)} s. Puedes esperar o tocar "Detener y analizar lo procesado".`:''},1000);
   // cuadro reducido (lado mayor 640 px): menos memoria y más rápido en el teléfono, sobre todo con videos 4K
   const k=Math.min(1,640/Math.max(W,H));fcv.width=Math.round(W*k);fcv.height=Math.round(H*k);const fx=fcv.getContext('2d');
   let wl=null;try{wl=await navigator.wakeLock?.request('screen')}catch(e){}
-  let stuck=0;
+  let stuck=0,since=0;
   try{
   for(let i=0;i<n;i++){
-    const t=Math.min(dur-0.01,i/FPS+0.001);await seek(t);
+    if(STOPQ)break;
+    if(++since>=150){since=0;prog(0.1+0.9*(i/n),'Liberando memoria…');try{L=await newPose()}catch(e){if(STOPQ)break;throw new Error('El motor de visión dejó de responder. Toca "Detener y analizar lo procesado" la próxima vez, o recarga la página y prueba con un video más corto.')}}
+    const t=Math.min(dur-0.01,i/FPS+0.001);await seek(t);if(STOPQ)break;
     fx.drawImage(vid,0,0,fcv.width,fcv.height);
     last=null;let done=false;try{done=await wait(L.send({image:fcv}),8000)}catch(e){done=true}
     if(!done){ // el motor se trabó: se reinicia y se sigue
       if(++stuck>3)throw new Error('El análisis se trabó varias veces. Cierra otras apps, recarga la página y prueba con un video más corto (menos de 30 s).');
-      prog(0.1+0.9*(i/n),'Reiniciando el motor de visión…');L=await newPose();
+      if(STOPQ)break;
+      prog(0.1+0.9*(i/n),'Reiniciando el motor de visión…');
+      try{L=await newPose();since=0}catch(e){if(STOPQ)break;throw new Error('El motor de visión dejó de responder. Recarga la página y prueba de nuevo; si se repite, usa un video más corto o "Detener y analizar lo procesado".')}
+      i--;continue; // se reintenta el mismo cuadro
     }else stuck=0;
     const p=last&&last.poseLandmarks,w=last&&last.poseWorldLandmarks;
     F.push(p&&w?{t,lm:p.map(q=>[q.x*W,q.y*H,q.visibility??1]),wl:w.map(q=>[q.x,q.y,q.z])}:{t,lm:null});
     if(i%2==0)prog(0.1+0.9*(i/n),`Analizando cuadro ${i+1} de ${n} (${fmt(t)} s de ${fmt(dur)} s). Deja la pantalla encendida y la app abierta.`);
   }
-  }finally{try{wl&&wl.release()}catch(e){}}
+  }finally{try{wl&&wl.release()}catch(e){}clearInterval(dog);stall.textContent='';stopB.style.display='none'}
   const ok=F.filter(f=>f.lm).length;
   if(ok<Math.max(8,F.length*0.3))throw new Error('No se detectó bien a una persona. Graba con el cuerpo entero visible y buena luz.');
   fill();unswap();fixLengths();smooth();
