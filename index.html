@@ -125,7 +125,7 @@ pre,.scroll{overflow-x:auto}
 @media(max-width:700px){.setup{grid-template-columns:minmax(0,1fr)}.drop{min-height:240px}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.facts b{font-size:22px}}
 @media(prefers-reduced-motion:reduce){.track i{transition:none}}
-</style>
+.btn.pulse{animation:gmpl 1s ease-in-out infinite}@keyframes gmpl{50%{box-shadow:0 0 0 6px rgba(31,157,85,.5)}}</style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -900,7 +900,7 @@ function run(id,auto){
   RES=analyze(id);RES.auto=auto;render();
   if(VIEW){showCmp(0);return} // mirando un análisis guardado: solo se recalcula, no se guarda de nuevo
   saveHist();
-  const tok=++CMPTOK;CMPTXT=[];$('#cmp').innerHTML='<p class="note">Preparando la comparación…</p>';CHAIN=CHAIN.then(()=>saveEval(tok)).catch(()=>{});
+  const tok=++CMPTOK;CMPTXT=[];$('#cmp').innerHTML='<p class="note">Preparando la comparación…</p>';CHAIN=CHAIN.then(()=>saveEval(tok)).catch(()=>{});CHAIN.then(()=>setTimeout(()=>prepRep().catch(()=>{}),400));
 }
 async function handle(file){
   VIEW=null;$('#viewBar')?.remove();
@@ -1224,7 +1224,7 @@ async function fixPics(R){
 const loadImg=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
 async function reportImage(){
   await CHAIN; // espera a que estén las fotos
-  const r=RES,Wc=1080,c=document.createElement('canvas'),cx=c.getContext('2d');c.width=Wc;c.height=16000;
+  const r=RES,Wc=1080,c=document.createElement('canvas'),cx=c.getContext('2d');c.width=Wc;c.height=12000;
   cx.fillStyle='#111214';cx.fillRect(0,0,Wc,c.height);
   const T=(t,x,y,sz,col='#eeece6',wt=700,font='"Barlow Condensed",sans-serif',al='left')=>{cx.font=`${wt} ${sz}px ${font}`;cx.fillStyle=col;cx.textAlign=al;cx.fillText(t,x,y)};
   const wrap=(t,x,y,maxW,sz,col='#cfcdc6',wt=400,lh=1.35)=>{cx.font=`${wt} ${sz}px Barlow,sans-serif`;cx.fillStyle=col;cx.textAlign='left';let line='';for(const w of String(t).split(' ')){const tr=line?line+' '+w:w;if(cx.measureText(tr).width>maxW&&line){cx.fillText(line,x,y);y+=sz*lh;line=w}else line=tr}if(line){cx.fillText(line,x,y);y+=sz*lh}return y};
@@ -1255,13 +1255,13 @@ async function reportImage(){
         cx.fillStyle=okc;cx.fillRect(x0,y+ph-44,pw,44);T(cap,x0+14,y+ph-13,24,'#fff',600,'Barlow,sans-serif')}
       y+=ph+16}
     cx.fillStyle='#2f7fbf';cx.fillRect(60,y,6,10);const y0=y;y=wrap('Corrección: '+x.fix,80,y+26,Wc-150,27,'#eeece6',600);cx.fillStyle='#2f7fbf';cx.fillRect(60,y0,6,y-y0-6);
-    y+=10;if(y>14500)break;
+    y+=10;if(y>10600)break;
   }
   // evaluaciones
-  if(r.ev.length&&y<14500){y+=50;T('Evaluaciones',60,y,46);y+=20;
+  if(r.ev.length&&y<10600){y+=50;T('Evaluaciones',60,y,46);y+=20;
     for(const e of r.ev){if(e.v==null)continue;y+=50;T(e.n,60,y,28,'#eeece6',400,'Barlow,sans-serif');T(e.txt??String(e.v),Wc-60,y,30,'#eeece6',700,'Barlow,sans-serif','right');y+=16;cx.fillStyle='#2d2e33';cx.fillRect(60,y,Wc-120,14);cx.fillStyle=col(e.v);cx.fillRect(60,y,(Wc-120)*Math.max(0.02,e.v/100),14);y+=14}}
   y+=60;wrap('Análisis hecho con GM Training Técnica a partir de video. Las mediciones son estimaciones y no reemplazan la mirada de un profesional.',60,y,Wc-120,22,'#7d7b75');y+=60;
-  const out=document.createElement('canvas');out.width=Wc;out.height=Math.min(16000,y);out.getContext('2d').drawImage(c,0,0);
+  const out=document.createElement('canvas');out.width=Wc;out.height=Math.min(12000,y);out.getContext('2d').drawImage(c,0,0);
   return new Promise(res=>out.toBlob(res,'image/jpeg',.86));
 }
 function shareText(){
@@ -1269,15 +1269,23 @@ function shareText(){
   const seen=new Set();for(const x of [...r.issues].sort((a,b)=>b.sev-a.sev)){if(seen.has(x.code))continue;seen.add(x.code);L.push(`• ${x.title}: ${x.fix.split('.')[0]}.`)}
   if(!seen.size)L.push('Sin errores: técnica limpia.');return L.join('\n');
 }
+/* El informe se prepara antes, así al tocar "Compartir" se abre WhatsApp enseguida (el celular solo deja compartir justo después del toque). */
+let REP=null;window.__gmRep=()=>REP;
+async function prepRep(){const r=RES,c=CUR,p=PREVS;if(!r)throw new Error('sin análisis');if(REP&&REP.r===r&&REP.c===c&&REP.p===p)return REP;const blob=await reportImage();if(!blob)throw new Error('no se pudo armar la imagen');const rep={r,c,p,blob,name:`gm-training-${r.id}.jpg`,text:shareText()};rep.file=new File([blob],rep.name,{type:'image/jpeg'});if(RES===r)REP=rep;return rep}
+function shareDl(rep){const u=URL.createObjectURL(rep.blob),a=document.createElement('a');a.href=u;a.download=rep.name;document.body.append(a);a.click();a.remove();
+  $('#expNote').innerHTML='Se descargó la imagen del informe. Adjúntala en WhatsApp; el texto se abrió en una ventana nueva.';open('https://wa.me/?text='+encodeURIComponent(rep.text),'_blank')}
 $('#share').onclick=async()=>{
-  const b=$('#share');if(!RES)return;b.disabled=true;b.textContent='Preparando…';
+  const b=$('#share');if(!RES)return;
+  const ready=REP&&REP.r===RES&&REP.c===CUR&&REP.p===PREVS?REP:null;
+  if(!ready){b.disabled=true;b.textContent='Preparando…';try{await prepRep();b.textContent='📤 Listo: tocá para enviar';b.classList.add('pulse')}catch(e){alert('No se pudo preparar el informe: '+(e.message||e));b.textContent='Compartir por WhatsApp'}b.disabled=false;return}
+  b.classList.remove('pulse');
   try{
-    const blob=await reportImage(),name=`gm-training-${RES.id}.jpg`,file=new File([blob],name,{type:'image/jpeg'}),text=shareText();
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text,title:'Análisis de técnica'})}catch(e){if(e.name!=='AbortError')throw e}}
-    else{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();
-      $('#expNote').innerHTML='Se descargó la imagen del informe. Adjúntala en WhatsApp; el texto se abrió en una ventana nueva.';open('https://wa.me/?text='+encodeURIComponent(text),'_blank')}
+    if(navigator.canShare&&navigator.canShare({files:[ready.file]})){
+      try{await navigator.share({files:[ready.file],text:ready.text,title:'Análisis de técnica'})}
+      catch(e){if(e.name==='AbortError'){}else if(e.name==='NotAllowedError'){b.textContent='📤 Tocá de nuevo para enviar';return}else{try{await navigator.share({files:[ready.file]})}catch(e2){if(e2.name!=='AbortError')shareDl(ready)}}}}
+    else shareDl(ready);
   }catch(e){alert('No se pudo compartir: '+(e.message||e))}
-  b.disabled=false;b.textContent='Compartir por WhatsApp';
+  b.textContent='Compartir por WhatsApp';
 };
 
 /* ---------- cuenta y sincronización en la nube (Supabase) ---------- */
