@@ -1,7 +1,7 @@
 {
  "name": "GM Training Técnica",
  "short_name": "GM Técnica",
- "start_url": "./",
+ "start_url": "./index.html",
  "display": "standalone",
  "background_color": "#111214",
  "theme_color": "#d7262e",
@@ -32,7 +32,7 @@
   }
  ],
  "id": "./",
- "scope": "./",
+ "scope": "./index.html",
  "description": "Análisis de técnica en el gimnasio a partir de un video.",
  "orientation": "portrait"
 }
