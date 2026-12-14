@@ -182,6 +182,7 @@ pre,.scroll{overflow-x:auto}
 </div></section>
 
 <main id="work">
+<div class="wrap" style="padding-top:10px"><button class="btn" type="button" id="backTop">← Volver</button></div>
 <section class="band" style="padding-top:8px"><div class="wrap grid">
   <div>
     <div class="stage" id="stage"><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
@@ -904,15 +905,16 @@ function run(id,auto){
 async function handle(file){
   VIEW=null;$('#viewBar')?.remove();
   if(!file||!file.type.startsWith('video'))return prog(0,'Ese archivo no es un video.');
-  $('#work').classList.remove('on');$('#drop').style.pointerEvents='none';
+  HOMEY=scrollY;$('#work').classList.remove('on');$('#drop').style.pointerEvents='none';
+  openLayer('busy',busyBack);
   try{
     await extract(file);derive();
     const ch=sel.value,id=ch==='auto'?autoDetect():ch;
     $('#setup').style.display='none';$('#work').classList.add('on');
-    vid.playbackRate=+$('#rate').value;sizeStage();await seek(0);run(id,ch==='auto');
+    vid.playbackRate=+$('#rate').value;sizeStage();openWork();await seek(0);run(id,ch==='auto');
     $('#work').scrollIntoView({block:'start'});
   }catch(e){prog(0,'');$('#ptxt').innerHTML=`<span class="err">${esc(e.message||e)}</span>`}
-  finally{$('#drop').style.pointerEvents=''}
+  finally{$('#drop').style.pointerEvents='';uiClose('busy')}
 }
 const drop=$('#drop'),fin=$('#file');
 drop.onclick=()=>fin.click();drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fin.click()}};
@@ -920,7 +922,20 @@ fin.onchange=()=>handle(fin.files[0]);
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');handle(e.dataTransfer.files[0])};
 sel.onchange=()=>{try{localStorage.setItem('gymform.ex',sel.value)}catch(e){}};
-$('#again').onclick=()=>{vid.pause();RES=null;VIEW=null;$('#viewBar')?.remove();$('#work').classList.remove('on');$('#setup').style.display='';$('#prog').classList.remove('on');fin.value='';scrollTo({top:0})};
+function goHome(){vid.pause();RES=null;VIEW=null;$('#viewBar')?.remove();$('#work').classList.remove('on');$('#setup').style.display='';$('#prog').classList.remove('on');fin.value='';const y=HOMEY;HOMEY=0;requestAnimationFrame(()=>scrollTo({top:y}))}
+/* Navegación: la flecha "atrás" del celular cierra la pantalla de arriba en vez de salir de la app */
+const LAY=[];let HOMEY=0;
+function openLayer(k,close){if(LAY.some(l=>l.k===k))return;LAY.push({k,close});try{history.pushState({gmt:LAY.length},'')}catch(e){}}
+function uiClose(k){const l=LAY.find(x=>x.k===k);if(!l)return false;l.done=true;if(LAY[LAY.length-1]===l)history.back();else LAY.splice(LAY.indexOf(l),1);return true}
+addEventListener('popstate',()=>{const l=LAY.pop();if(l&&!l.done)l.close()});
+function openWork(){const b=LAY.find(l=>l.k==='busy');if(b){b.k='work';b.close=goHome;return}if(!LAY.some(l=>l.k==='work')){HOMEY=scrollY;openLayer('work',goHome)}}
+function busyBack(){if(confirm('Se está analizando el video. ¿Querés detener y ver lo que ya se procesó?'))$('#pstop')?.click();openLayer('busy',busyBack)}
+new MutationObserver(ms=>{for(const m of ms){
+  for(const n of m.addedNodes)if(n.nodeType===1&&n.parentNode===document.body&&(n.classList.contains('lbx')||n.classList.contains('sumov')))openLayer(n,()=>n.remove());
+  for(const n of m.removedNodes)if(n.nodeType===1)uiClose(n);
+}}).observe(document.body,{childList:true});
+$('#again').onclick=()=>{goHome();uiClose('work')};
+$('#backTop').onclick=()=>$('#again').click();
 $('#copy').onclick=async()=>{
   const r=RES;if(!r)return;
   const L=[`GM Training Técnica · Informe: ${r.ex.name}`,`Archivo: ${fileName}`,`Puntuación: ${r.score}/100 (${grade(r.score)})`,r.reps.length?`Repeticiones: ${r.reps.length}`:'', '', 'Errores:'];
@@ -1120,7 +1135,7 @@ async function openSaved(at){
   F=full.F;W=full.W;H=full.H;FPS=full.FPS;fileName=full.file;FILEOBJ=full.video||null;
   if(full.video){const md=once(vid,'loadedmetadata');vid.src=URL.createObjectURL(full.video);await wait(md,15000)}else{vid.removeAttribute('src');vid.load()}
   derive();
-  $('#setup').style.display='none';$('#work').classList.add('on');
+  openWork();$('#setup').style.display='none';$('#work').classList.add('on');
   vid.playbackRate=+$('#rate').value;sizeStage();if(full.video)await seek(0);
   RES=analyze(full.id);RES.auto=full.auto;render();
   CUR=rec;PREVS=ALL.filter(o=>o.ex===rec.ex&&(o.ath||'')===(rec.ath||'')&&o.at<rec.at).sort((a,b)=>b.at-a.at);showCmp(0);
