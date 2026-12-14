@@ -374,7 +374,7 @@ const rid=n=>{const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const collOf=p=>p.slice(0,p.lastIndexOf('/'));
 const nt=m=>{try{if(typeof note=='function')return note(m)}catch(e){}alert(m)};
 let tok=null;const qs=new URLSearchParams(location.search);
-try{if(qs.has('entrenador'))localStorage.removeItem('gm_ath');tok=qs.get('a');if(tok){localStorage.setItem('gm_ath',tok)}else tok=localStorage.getItem('gm_ath');if(qs.has('a')||qs.has('entrenador'))history.replaceState(null,'',location.pathname)}catch(e){}
+try{if(qs.has('entrenador'))localStorage.removeItem('gm_ath');tok=qs.get('a');if(tok){localStorage.setItem('gm_ath',tok)}else tok=localStorage.getItem('gm_ath');if(qs.has('entrenador'))history.replaceState(null,'',location.pathname);else if(tok&&qs.get('a')!==tok)history.replaceState(null,'',location.pathname+'?a='+encodeURIComponent(tok));if(tok){const ml=document.querySelector('link[rel=manifest]');if(ml)ml.remove()}}catch(e){}
 /* ---------- caché y avisos ---------- */
 function apply(r,ch,cc){if(G.pend.has(r.path))return;const old=G.cache.get(r.path);if(r.deleted){if(!old)return;G.cache.delete(r.path)}else{const s=JSON.stringify(r.data);if(old&&old.s===s)return;G.cache.set(r.path,{c:r.coll,s})}ch.add(r.path);cc.add(r.coll)}
 function fire(ch,cc){if(!ch.size)return;for(const s of [...G.subs]){if(!G.subs.has(s))continue;try{if(s.p?ch.has(s.p):cc.has(s.c))s.emit(false)}catch(e){console.error(e)}}}
