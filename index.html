@@ -229,6 +229,7 @@ pre,.scroll{overflow-x:auto}
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Historial en este dispositivo</h2>
   <div class="hist" id="hist"></div>
+  <button class="btn" id="wipe" type="button" style="margin-top:16px;color:var(--red);border-color:var(--red)">Borrar todo y empezar de nuevo</button>
 </div></section>
 
 <footer class="band"><div class="wrap">Estimación de pose con MediaPipe Pose de Google, en tu navegador. Sin cuenta, todo queda solo en este dispositivo; con cuenta, tus análisis y videos se guardan en tu espacio privado de la nube, que solo tú puedes ver. Las mediciones son estimaciones a partir de video 2D: sirven como guía, no reemplazan a un entrenador o profesional de la salud. Si sientes dolor, detente y consulta.</div></footer>
@@ -1377,6 +1378,30 @@ acctUI();
 CLOUD.init();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-CLOUD.last>20e3)CLOUD.kick()});
 setInterval(()=>{if(document.visibilityState==='visible')CLOUD.kick()},120e3);
+
+/* ---------- borrar todo ---------- */
+$('#wipe').onclick=async()=>{
+  const nube=!!CLOUD.user;
+  if(!confirm(`¿Borrar TODOS los análisis guardados (videos, fotos, comparaciones e historial)${nube?' en este dispositivo y en tu cuenta de la nube (también desaparecen de tus otros dispositivos)':' de este dispositivo'}? No se puede deshacer.`))return;
+  const alsoAth=confirm('¿Borrar también los deportistas?\n\nAceptar = sí, borrar deportistas\nCancelar = no, conservarlos');
+  const b=$('#wipe');b.disabled=true;b.textContent='Borrando…';
+  try{
+    if(nube){
+      const sb=CLOUD.sb,uid=CLOUD.user.id,now=new Date().toISOString();
+      const r=await sb.from('evals').update({deleted:true,data:{},has_full:false,updated_at:now}).eq('user_id',uid);if(r.error)throw new Error(r.error.message);
+      const ls=await sb.storage.from('gmt').list(uid,{limit:1000});if(!ls.error&&ls.data.length)await sb.storage.from('gmt').remove(ls.data.map(f=>`${uid}/${f.name}`));
+      if(alsoAth){const r2=await sb.from('athletes').update({deleted:true,updated_at:now}).eq('user_id',uid);if(r2.error)throw new Error(r2.error.message)}
+    }
+    await IDB.run('readwrite',st=>st.clear()).catch(()=>{});await IDB.run('readwrite',st=>st.clear(),'full').catch(()=>{});
+    try{localStorage.removeItem(HK);localStorage.setItem(TK,JSON.stringify({ev:{},ath:{}}))}catch(e){}
+    if(alsoAth){try{localStorage.setItem(AK,'[]');localStorage.setItem(AS,'')}catch(e){}}
+    ALL=[];CUR=null;PREVS=[];
+    if($('#work').classList.contains('on'))$('#again').click();
+    fillAth();showHist();showAth();
+    alert(`Listo: se borró todo${alsoAth?', incluidos los deportistas':''}. Puedes empezar de nuevo.`);
+  }catch(e){alert('No se pudo borrar todo: '+(e.message||e)+'\nRevisa tu conexión e inténtalo otra vez.')}
+  b.disabled=false;b.textContent='Borrar todo y empezar de nuevo';
+};
 $('#ath').onchange=e=>athSet(e.target.value);$('#ath2').onchange=e=>athSet(e.target.value);
 $('#athNew').onclick=newAth;$('#athEd').onclick=()=>editAth();
 fillAth();
