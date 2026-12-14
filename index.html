@@ -117,6 +117,8 @@ pre,.scroll{overflow-x:auto}
 .btn.wa{background:#1f9d55;color:#fff;border-color:#1f9d55}
 .acf{display:grid;gap:8px}.acf input{width:100%;min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--pan);color:inherit;padding:0 12px;font:inherit}
 .acb{display:flex;gap:8px;flex-wrap:wrap}.acst{font-size:14px;color:var(--mut);margin:6px 0 0}.acst.err{color:var(--red)}
+.sumov{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto;padding:16px}.sumov .wrap{max-width:900px;margin:0 auto}
+#hist .arow{width:100%}
 .cmpbox{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:16px}
 .cmp2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-bottom:14px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
@@ -941,7 +943,7 @@ function saveHist(){
 }
 function showHist(){
   const h=loadHist();
-  $('#hist').innerHTML=h.length?h.map(x=>`<div><span>${new Date(x.at).toLocaleDateString('es',{day:'numeric',month:'short'})} · ${esc(EX[x.ex]?.name||x.ex)} · <span class="note">${esc(x.file)}</span></span><b style="white-space:nowrap">${x.score}/100${x.reps?` · ${x.reps} reps`:''}</b></div>`).join(''):'<p class="note" style="margin:0">Aún no has analizado ningún video. Tus resultados se guardan solo en este navegador para que puedas comparar tu progreso.</p>';
+  $('#hist').innerHTML=h.length?h.map((x,i)=>`<button class="arow" type="button" data-hist="${i}"><span>${new Date(x.at).toLocaleDateString('es',{day:'numeric',month:'short'})} · ${esc(EX[x.ex]?.name||x.ex)} · <span class="note">${esc(x.file)}</span></span><b style="white-space:nowrap">${x.score}/100${x.reps?` · ${x.reps} reps`:''} ›</b></button>`).join(''):'<p class="note" style="margin:0">Aún no has analizado ningún video. Tus resultados se guardan solo en este navegador para que puedas comparar tu progreso.</p>';
 }
 showHist();
 
@@ -1113,7 +1115,7 @@ async function openSaved(at){
   const rec=ALL.find(o=>o.at===at);let full=null;try{full=await IDB.getFull(at)}catch(e){}
   if(!rec)return;
   if((!full||!full.F)&&rec.cloudFull){full=await CLOUD.getFull(rec).catch(()=>null)}
-  if(!full||!full.F){alert('Esta evaluación se guardó antes de que la app guardara el análisis completo. Solo está su resumen en la ficha del deportista.');return}
+  if(!full||!full.F){showSummary(rec,rec.cloudFull&&!CLOUD.user?'Inicia sesión en tu cuenta para descargar el video de este análisis.':rec.cloudFull?'No se pudo descargar el video de este análisis. Revisa tu conexión y vuelve a intentarlo.':'Este análisis se hizo antes de que la app guardara los videos: aquí está su resumen.');return}
   vid.pause();VIEW=at;
   F=full.F;W=full.W;H=full.H;FPS=full.FPS;fileName=full.file;FILEOBJ=full.video||null;
   if(full.video){const md=once(vid,'loadedmetadata');vid.src=URL.createObjectURL(full.video);await wait(md,15000)}else{vid.removeAttribute('src');vid.load()}
@@ -1402,6 +1404,32 @@ $('#wipe').onclick=async()=>{
   }catch(e){alert('No se pudo borrar todo: '+(e.message||e)+'\nRevisa tu conexión e inténtalo otra vez.')}
   b.disabled=false;b.textContent='Borrar todo y empezar de nuevo';
 };
+
+/* ---------- abrir desde el historial y resumen cuando no hay video ---------- */
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-hist]');if(!b)return;
+  const x=loadHist()[+b.dataset.hist];if(!x)return;
+  try{if(!ALL.length)ALL=await IDB.all()||[]}catch(er){}
+  const m=ALL.filter(o=>o.file===x.file&&Math.abs(o.at-x.at)<15*60e3).sort((a,c)=>Math.abs(a.at-x.at)-Math.abs(c.at-x.at))[0];
+  if(m)return openSaved(m.at);
+  showSummary({at:x.at,exName:EX[x.ex]?.name||x.ex,score:x.score,n:x.reps,iss:null,ev:[],ath:''},'Este análisis se hizo con una versión anterior de la app, que solo guardaba la puntuación.');
+});
+function showSummary(rec,why){
+  document.querySelector('.sumov')?.remove();
+  const o=document.createElement('div');o.className='sumov';
+  const iss=Object.values(rec.iss||{}).sort((a,b)=>b.sev-a.sev);
+  const col=v=>v>=80?'var(--ok)':v>=60?'var(--yel)':'var(--red)';
+  o.innerHTML=`<div class="wrap"><div class="viewbar"><span><b>Análisis guardado</b> · ${esc(athName(rec.ath||''))} · ${day(rec.at)}</span><button class="btn" type="button" id="sumClose">Cerrar</button></div>
+   <p class="note">${esc(why)}</p>
+   <h2 style="margin:8px 0">${esc(rec.exName||'')}</h2>
+   <div class="score"><div class="num">${rec.score??'—'}<small>/100</small></div><div class="grade">${rec.score!=null?grade(rec.score):''}</div></div>
+   ${rec.n!=null?`<p class="note">${rec.n} repeticiones</p>`:''}
+   ${rec.iss?`<h3 style="margin:18px 0 8px">Errores</h3>${iss.length?`<div class="issues">${iss.map(g=>`<article class="iss"><div><span class="sev s${g.sev}">${SEV[g.sev]}</span> <span class="pill">${CAT[g.cat]||''}</span></div><h3>${esc(g.t)}</h3>${g.img?`<div class="pair" style="grid-template-columns:1fr"><figure style="aspect-ratio:auto;max-height:420px"><img src="${g.img}" alt="${esc(g.t)}"><figcaption>Momento del error</figcaption></figure></div>`:''}<p class="note" style="margin:0">${g.nr&&rec.n?`En ${g.nr} de ${rec.n} repeticiones`:''}</p><p class="fix">${esc(g.fix||'')}</p></article>`).join('')}</div>`:'<div class="good"><p style="margin:0">Sin errores detectados.</p></div>'}`:''}
+   ${(rec.ev||[]).length?`<h3 style="margin:18px 0 8px">Evaluaciones</h3><div class="evals">${rec.ev.map(e=>`<div class="ev"><div class="top"><h3>${esc(e.n)}</h3><span class="num">${e.v}</span></div><div class="mt"><i style="width:${e.v}%;background:${col(e.v)}"></i></div></div>`).join('')}</div>`:''}
+   </div>`;
+  document.body.append(o);o.querySelector('#sumClose').onclick=()=>o.remove();
+  for(const im of o.querySelectorAll('.pair img')){im.style.cursor='zoom-in';im.onclick=()=>{const l=document.createElement('div');l.className='lbx';l.style.zIndex=60;l.innerHTML=`<img src="${im.src}" alt="">`;l.onclick=()=>l.remove();document.body.append(l)}}
+}
 $('#ath').onchange=e=>athSet(e.target.value);$('#ath2').onchange=e=>athSet(e.target.value);
 $('#athNew').onclick=newAth;$('#athEd').onclick=()=>editAth();
 fillAth();
