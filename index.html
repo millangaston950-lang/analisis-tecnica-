@@ -1138,7 +1138,7 @@ async function openSaved(at){
   openWork();$('#setup').style.display='none';$('#work').classList.add('on');
   vid.playbackRate=+$('#rate').value;sizeStage();if(full.video)await seek(0);
   RES=analyze(full.id);RES.auto=full.auto;render();
-  CUR=rec;PREVS=ALL.filter(o=>o.ex===rec.ex&&(o.ath||'')===(rec.ath||'')&&o.at<rec.at).sort((a,b)=>b.at-a.at);showCmp(0);
+  CUR=rec;PREVS=ALL.filter(o=>o.ex===rec.ex&&(o.ath||'')===(rec.ath||'')&&o.at<rec.at).sort((a,b)=>b.at-a.at);showCmp(0);setTimeout(()=>prepRep().catch(()=>{}),800);
   $('#viewBar')?.remove();
   const bar=document.createElement('div');bar.id='viewBar';bar.className='viewbar';
   bar.innerHTML=`<span><b>Análisis guardado</b> · ${esc(athName(rec.ath||''))} · ${day(rec.at)} ${new Date(rec.at).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})}${full.video?'':' · el video no se pudo guardar (sin espacio), se ve solo el esqueleto'}</span><button class="btn" type="button">Cerrar</button>`;
@@ -1264,6 +1264,26 @@ async function reportImage(){
   const out=document.createElement('canvas');out.width=Wc;out.height=Math.min(12000,y);out.getContext('2d').drawImage(c,0,0);
   return new Promise(res=>out.toBlob(res,'image/jpeg',.86));
 }
+function recText(rec){const L=[`*GM Training Técnica* · ${rec.exName||''}${rec.ath?' · '+athName(rec.ath):''}`,`Puntuación: *${rec.score??'—'}/100*${rec.score!=null?' ('+grade(rec.score)+')':''}${rec.n!=null?' · '+rec.n+' repeticiones':''}`];
+  const iss=Object.values(rec.iss||{}).sort((a,b)=>b.sev-a.sev);for(const g of iss)L.push(`• ${g.t}: ${String(g.fix||'').split('.')[0]}.`);if(rec.iss&&!iss.length)L.push('Sin errores: técnica limpia.');return L.join('\n')}
+async function recImage(rec){
+  const Wc=1080,c=document.createElement('canvas'),cx=c.getContext('2d');c.width=Wc;c.height=12000;cx.fillStyle='#111214';cx.fillRect(0,0,Wc,c.height);
+  const T=(t,x,y,sz,col='#eeece6',wt=700,font='"Barlow Condensed",sans-serif',al='left')=>{cx.font=`${wt} ${sz}px ${font}`;cx.fillStyle=col;cx.textAlign=al;cx.fillText(t,x,y)};
+  const wrap=(t,x,y,maxW,sz,col='#cfcdc6',wt=400,lh=1.35)=>{cx.font=`${wt} ${sz}px Barlow,sans-serif`;cx.fillStyle=col;cx.textAlign='left';let line='';for(const w of String(t).split(' ')){const tr=line?line+' '+w:w;if(cx.measureText(tr).width>maxW&&line){cx.fillText(line,x,y);y+=sz*lh;line=w}else line=tr}if(line){cx.fillText(line,x,y);y+=sz*lh}return y};
+  const col=v=>v>=80?'#1f9d55':v>=60?'#f2b705':'#d7262e';let y=70;const ath=rec.ath?athName(rec.ath):'';
+  T('GM TRAINING TÉCNICA',60,y,30,'#d7262e',700,'Barlow,sans-serif');y+=70;T(rec.exName||'',60,y,64);y+=50;
+  T(`${ath?ath+' · ':''}${new Date(rec.at).toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'})}`,60,y,28,'#a3a19b',400,'Barlow,sans-serif');y+=40;
+  cx.fillStyle='#24252a';cx.fillRect(60,y,Wc-120,170);const sc=rec.score??'—';T(String(sc),90,y+135,130);cx.font='700 130px "Barlow Condensed",sans-serif';const sw=cx.measureText(String(sc)).width;
+  T('/100',100+sw,y+135,36,'#a3a19b',400,'Barlow,sans-serif');if(rec.score!=null)T(grade(rec.score),Wc-90,y+75,36,col(rec.score),700,'Barlow,sans-serif','right');
+  const iss=Object.values(rec.iss||{}).sort((a,b)=>b.sev-a.sev).slice(0,6);T(`${rec.n!=null?rec.n+' repeticiones · ':''}${iss.length} errores`,Wc-90,y+125,28,'#a3a19b',400,'Barlow,sans-serif','right');y+=230;
+  T(iss.length?'Errores y cómo corregirlos':'Sin errores: técnica limpia',60,y,46);y+=30;
+  for(const g of iss){y+=40;cx.fillStyle=g.sev>=3?'#d7262e':g.sev===2?'#c0571b':'#b08a1a';cx.font='600 24px Barlow,sans-serif';const lb=SEV[g.sev]||'',lw=cx.measureText(lb).width+28;cx.fillRect(60,y-26,lw,36);T(lb,74,y,24,'#fff',600,'Barlow,sans-serif');T(g.t,80+lw,y+2,38);y+=40;
+    if(g.nr&&rec.n)y=wrap(`En ${g.nr} de ${rec.n} repeticiones`,60,y,Wc-120,26);
+    if(g.img){const img=await loadImg(g.img);if(img){const mw=Wc-120,mh=Math.min(900,mw*img.height/img.width),s2=Math.min(mw/img.width,mh/img.height),dw=img.width*s2,dh=img.height*s2;y+=10;cx.fillStyle='#000';cx.fillRect(60,y,mw,mh);cx.drawImage(img,60+(mw-dw)/2,y+(mh-dh)/2,dw,dh);cx.fillStyle='#d7262e';cx.fillRect(60,y+mh-44,mw,44);T('Momento del error',74,y+mh-13,24,'#fff',600,'Barlow,sans-serif');y+=mh+16}}
+    const y0=y;y=wrap('Corrección: '+(g.fix||''),80,y+26,Wc-150,27,'#eeece6',600);cx.fillStyle='#2f7fbf';cx.fillRect(60,y0,6,y-y0-6);y+=10;if(y>10600)break}
+  if((rec.ev||[]).length&&y<10600){y+=50;T('Evaluaciones',60,y,46);y+=20;for(const e of rec.ev){if(e.v==null)continue;y+=50;T(e.n,60,y,28,'#eeece6',400,'Barlow,sans-serif');T(String(e.v),Wc-60,y,30,'#eeece6',700,'Barlow,sans-serif','right');y+=16;cx.fillStyle='#2d2e33';cx.fillRect(60,y,Wc-120,14);cx.fillStyle=col(e.v);cx.fillRect(60,y,(Wc-120)*Math.max(0.02,e.v/100),14);y+=14}}
+  y+=60;wrap('Análisis hecho con GM Training Técnica a partir de video. Las mediciones son estimaciones y no reemplazan la mirada de un profesional.',60,y,Wc-120,22,'#7d7b75');y+=60;
+  const out=document.createElement('canvas');out.width=Wc;out.height=Math.min(12000,y);out.getContext('2d').drawImage(c,0,0);return new Promise((ok,no)=>out.toBlob(b=>b?ok(b):no(new Error('sin imagen')),'image/jpeg',.86))}
 function shareText(){
   const r=RES,ath=CUR&&CUR.ath?athName(CUR.ath):'';const L=[`*GM Training Técnica* · ${r.ex.name}${ath?' · '+ath:''}`,`Puntuación: *${r.score}/100* (${grade(r.score)}) · ${r.reps.length} repeticiones`];
   const seen=new Set();for(const x of [...r.issues].sort((a,b)=>b.sev-a.sev)){if(seen.has(x.code))continue;seen.add(x.code);L.push(`• ${x.title}: ${x.fix.split('.')[0]}.`)}
@@ -1445,7 +1465,7 @@ function showSummary(rec,why){
   const iss=Object.values(rec.iss||{}).sort((a,b)=>b.sev-a.sev);
   const col=v=>v>=80?'var(--ok)':v>=60?'var(--yel)':'var(--red)';
   o.innerHTML=`<div class="wrap"><div class="viewbar"><span><b>Análisis guardado</b> · ${esc(athName(rec.ath||''))} · ${day(rec.at)}</span><button class="btn" type="button" id="sumClose">Cerrar</button></div>
-   <p class="note">${esc(why)}</p>
+   <p class="note">${esc(why)}</p><button class="btn wa" type="button" id="sumShare" style="margin:6px 0 4px">Preparando el informe…</button>
    <h2 style="margin:8px 0">${esc(rec.exName||'')}</h2>
    <div class="score"><div class="num">${rec.score??'—'}<small>/100</small></div><div class="grade">${rec.score!=null?grade(rec.score):''}</div></div>
    ${rec.n!=null?`<p class="note">${rec.n} repeticiones</p>`:''}
@@ -1453,6 +1473,11 @@ function showSummary(rec,why){
    ${(rec.ev||[]).length?`<h3 style="margin:18px 0 8px">Evaluaciones</h3><div class="evals">${rec.ev.map(e=>`<div class="ev"><div class="top"><h3>${esc(e.n)}</h3><span class="num">${e.v}</span></div><div class="mt"><i style="width:${e.v}%;background:${col(e.v)}"></i></div></div>`).join('')}</div>`:''}
    </div>`;
   document.body.append(o);o.querySelector('#sumClose').onclick=()=>o.remove();
+  const sb=o.querySelector('#sumShare');let sr=null;sb.disabled=true;
+  recImage(rec).then(blob=>{const name=`gm-training-${rec.at}.jpg`;sr={blob,name,text:recText(rec),file:new File([blob],name,{type:'image/jpeg'})};sb.disabled=false;sb.textContent='Compartir por WhatsApp'}).catch(()=>{sb.disabled=false;sb.textContent='Compartir por WhatsApp (solo texto)'});
+  sb.onclick=async()=>{if(!sr){open('https://wa.me/?text='+encodeURIComponent(recText(rec)),'_blank');return}
+    if(navigator.canShare&&navigator.canShare({files:[sr.file]})){try{await navigator.share({files:[sr.file],text:sr.text,title:'Análisis de técnica'})}catch(e){if(e.name==='NotAllowedError')sb.textContent='📤 Tocá de nuevo para enviar';else if(e.name!=='AbortError'){try{await navigator.share({files:[sr.file]})}catch(e2){if(e2.name!=='AbortError')shareDl(sr)}}}}
+    else shareDl(sr)};
   for(const im of o.querySelectorAll('.pair img')){im.style.cursor='zoom-in';im.onclick=()=>{const l=document.createElement('div');l.className='lbx';l.style.zIndex=60;l.innerHTML=`<img src="${im.src}" alt="">`;l.onclick=()=>l.remove();document.body.append(l)}}
 }
 
