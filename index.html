@@ -115,6 +115,8 @@ pre,.scroll{overflow-x:auto}
 .exw input{width:100%;min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--pan);color:inherit;padding:0 12px;font:inherit}
 .exmsg{margin:6px 0 0}.exmsg:empty{display:none}.exnew{display:grid;gap:8px;margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:8px}
 .btn.wa{background:#1f9d55;color:#fff;border-color:#1f9d55}
+.acf{display:grid;gap:8px}.acf input{width:100%;min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--pan);color:inherit;padding:0 12px;font:inherit}
+.acb{display:flex;gap:8px;flex-wrap:wrap}.acst{font-size:14px;color:var(--mut);margin:6px 0 0}.acst.err{color:var(--red)}
 .cmpbox{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:16px}
 .cmp2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-bottom:14px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
@@ -128,7 +130,7 @@ pre,.scroll{overflow-x:auto}
 <div class="bar"></div>
 <header class="band"><div class="wrap">
   <h1>GM Training Técnica</h1>
-  <p class="sub"><b>Análisis de técnica en el gimnasio.</b> Sube un video de tu serie. La app detecta tu cuerpo cuadro a cuadro, cuenta las repeticiones, mide ángulos, tempo y fatiga, y señala cada error de técnica con su corrección. El video se procesa en tu dispositivo y no se sube a ningún servidor.</p>
+  <p class="sub"><b>Análisis de técnica en el gimnasio.</b> Sube un video de tu serie. La app detecta tu cuerpo cuadro a cuadro, cuenta las repeticiones, mide ángulos, tempo y fatiga, y señala cada error de técnica con su corrección. El video se procesa en tu dispositivo; si entras con tu cuenta, tus análisis se guardan en ella para verlos en el celular, la tablet y la computadora.</p>
 </div></header>
 
 <section class="band" id="setup" style="padding-top:8px"><div class="wrap setup">
@@ -151,6 +153,7 @@ pre,.scroll{overflow-x:auto}
     <div class="prog" id="prog"><div class="track"><i id="pbar"></i></div><small id="ptxt">Preparando…</small><small id="pstall" style="display:block;margin-top:4px"></small><button class="btn" id="pstop" type="button" style="display:none;margin-top:10px">Detener y analizar lo procesado</button></div>
   </div>
   <div class="side">
+    <div class="card" id="acct"></div>
     <div class="card">
       <label class="l" for="ath">Deportista</label>
       <div class="athrow"><select id="ath"></select><button class="btn" id="athNew" type="button">+ Nuevo</button><button class="btn" id="athEd" type="button" aria-label="Renombrar o borrar deportista">Editar</button></div>
@@ -228,7 +231,7 @@ pre,.scroll{overflow-x:auto}
   <div class="hist" id="hist"></div>
 </div></section>
 
-<footer class="band"><div class="wrap">Estimación de pose con MediaPipe Pose de Google, en tu navegador: el video nunca sale de tu teléfono. Las mediciones son estimaciones a partir de video 2D: sirven como guía, no reemplazan a un entrenador o profesional de la salud. Si sientes dolor, detente y consulta.</div></footer>
+<footer class="band"><div class="wrap">Estimación de pose con MediaPipe Pose de Google, en tu navegador. Sin cuenta, todo queda solo en este dispositivo; con cuenta, tus análisis y videos se guardan en tu espacio privado de la nube, que solo tú puedes ver. Las mediciones son estimaciones a partir de video 2D: sirven como guía, no reemplazan a un entrenador o profesional de la salud. Si sientes dolor, detente y consulta.</div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
 <script>
@@ -996,11 +999,11 @@ async function saveEval(tok){
   if(tok!==CMPTOK)return;
   let all=[];try{all=await IDB.all()||[]}catch(e){}
   const same=o=>o.file===rec.file&&rec.at-o.at<15*60e3;
-  for(const o of all.filter(same))try{await IDB.del(o.at)}catch(e){}
-  all=all.filter(o=>!same(o));
+  for(const o of all.filter(same)){try{await IDB.del(o.at)}catch(e){}tomb('ev',o.at)}
+  all=all.filter(o=>!same(o));rec.u=Date.now();
   await saveFull(rec);
   try{await IDB.put(rec)}catch(e){try{for(const g of Object.values(rec.iss))g.img=null;rec.ref=null;await IDB.put(rec)}catch(e2){}}
-  const old=all.sort((a,b)=>b.at-a.at).slice(79);for(const o of old)try{await IDB.del(o.at)}catch(e){}
+  CLOUD.kick();
   if(tok!==CMPTOK)return;
   CUR=rec;ALL=all.concat(rec);setPrevs();showCmp(0);showAth();
 }
@@ -1068,10 +1071,10 @@ function setPrevs(){
   }
 }
 const athPick=()=>!athList().length?'':`<div class="cmphd"><span>Deportista de este video</span><select id="cmpAth" aria-label="Deportista de este video">${athOpts(CUR?.ath||'')}</select></div>`;
-function bindPick(){const s=$('#cmpAth');if(s)s.onchange=async e=>{if(!CUR)return;CUR.ath=e.target.value;try{await IDB.put(CUR)}catch(x){}ALL=ALL.filter(o=>o.at!==CUR.at).concat(CUR);athSet(CUR.ath);setPrevs();showCmp(0)}}
+function bindPick(){const s=$('#cmpAth');if(s)s.onchange=async e=>{if(!CUR)return;CUR.ath=e.target.value;CUR.u=Date.now();try{await IDB.put(CUR)}catch(x){}CLOUD.kick();ALL=ALL.filter(o=>o.at!==CUR.at).concat(CUR);athSet(CUR.ath);setPrevs();showCmp(0)}}
 function newAth(){
   const n=(prompt('Nombre del deportista')||'').trim();if(!n)return;
-  const l=athList(),id='a'+Date.now().toString(36);l.push({id,name:n.slice(0,40)});l.sort((a,b)=>a.name.localeCompare(b.name,'es'));athSave(l);athSet(id);
+  const l=athList(),id='a'+Date.now().toString(36);l.push({id,name:n.slice(0,40),u:Date.now()});l.sort((a,b)=>a.name.localeCompare(b.name,'es'));athSave(l);athSet(id);
 }
 async function editAth(){
   const id=ATH();if(!id)return;const l=athList(),a=l.find(x=>x.id===id);if(!a)return;
@@ -1079,10 +1082,10 @@ async function editAth(){
   if(n.trim().toUpperCase()==='BORRAR'){
     const mine=(ALL.length?ALL:await IDB.all().catch(()=>[])||[]).filter(o=>o.ath===id);
     if(!confirm(`¿Borrar a ${a.name} y sus ${mine.length} evaluaciones guardadas? No se puede deshacer.`))return;
-    for(const o of mine)try{await IDB.del(o.at)}catch(e){}
-    ALL=ALL.filter(o=>o.ath!==id);athSave(l.filter(x=>x.id!==id));athSet('');return;
+    for(const o of mine){try{await IDB.del(o.at)}catch(e){}tomb('ev',o.at)}
+    tomb('ath',id);ALL=ALL.filter(o=>o.ath!==id);athSave(l.filter(x=>x.id!==id));athSet('');CLOUD.kick();return;
   }
-  if(n.trim()){a.name=n.trim().slice(0,40);athSave(l);fillAth()}
+  if(n.trim()){a.name=n.trim().slice(0,40);a.u=Date.now();athSave(l);fillAth();CLOUD.kick()}
 }
 async function showAth(){
   const id=ATH(),v=$('#athView');if(!v)return;
@@ -1108,6 +1111,7 @@ async function showAth(){
 async function openSaved(at){
   const rec=ALL.find(o=>o.at===at);let full=null;try{full=await IDB.getFull(at)}catch(e){}
   if(!rec)return;
+  if((!full||!full.F)&&rec.cloudFull){full=await CLOUD.getFull(rec).catch(()=>null)}
   if(!full||!full.F){alert('Esta evaluación se guardó antes de que la app guardara el análisis completo. Solo está su resumen en la ficha del deportista.');return}
   vid.pause();VIEW=at;
   F=full.F;W=full.W;H=full.H;FPS=full.FPS;fileName=full.file;FILEOBJ=full.video||null;
@@ -1155,7 +1159,7 @@ function mountPicker(inp,msg,onPick){
     M.querySelector('.exnew .btn').onclick=()=>{
       const base=M.querySelector('.exbase').value,id=base+'_u'+Date.now().toString(36),l=custom();l.push({id,base,name:q.slice(0,50)});
       try{localStorage.setItem(CK,JSON.stringify(l))}catch(e){}
-      regEx(id,base,q.slice(0,50));fillSel();fillList();M.innerHTML=`Guardado: <b>${esc(q)}</b> (se analiza como ${esc(PATTERN[base])}).`;onPick(id);
+      regEx(id,base,q.slice(0,50));CLOUD.kick();fillSel();fillList();M.innerHTML=`Guardado: <b>${esc(q)}</b> (se analiza como ${esc(PATTERN[base])}).`;onPick(id);
     };
   };
   I.onchange=go;I.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};
@@ -1255,6 +1259,124 @@ $('#share').onclick=async()=>{
   }catch(e){alert('No se pudo compartir: '+(e.message||e))}
   b.disabled=false;b.textContent='Compartir por WhatsApp';
 };
+
+/* ---------- cuenta y sincronización en la nube (Supabase) ---------- */
+const SB_URL='https://fwyljxmggatlnnmzhwfi.supabase.co',SB_KEY='sb_publishable_qFkQ7gEyAvUH73qN6CkJ5Q_6axfC4fS';
+const SB_JS='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
+const TK='gmt.tombs';
+const tombs=()=>{try{return JSON.parse(localStorage.getItem(TK)||'{"ev":{},"ath":{}}')}catch(e){return {ev:{},ath:{}}}};
+function tomb(kind,id){const t=tombs();(t[kind]??={})[id]=Date.now();try{localStorage.setItem(TK,JSON.stringify(t))}catch(e){}}
+const CLOUD={sb:null,user:null,busy:false,again:false,last:0,msg:'',err:false,
+  async lib(){if(window.supabase)return;await new Promise((ok,ko)=>{const s=document.createElement('script');s.src=SB_JS;s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar el módulo de la nube. Revisa tu conexión.'));document.head.append(s)})},
+  async init(){
+    try{await this.lib();this.sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'gmt.auth'}});
+      const {data}=await this.sb.auth.getSession();this.user=data.session?.user||null;
+      this.sb.auth.onAuthStateChange((ev,ses)=>{const was=this.user?.id;this.user=ses?.user||null;if(this.user&&this.user.id!==was)this.kick();acctUI()});
+    }catch(e){this.status(e.message,true)}
+    acctUI();if(this.user)this.kick();
+  },
+  status(m,err=false){this.msg=m;this.err=err;const el=$('#acSt');if(el){el.textContent=m;el.classList.toggle('err',err)}},
+  kick(){if(!this.user)return;if(this.busy){this.again=true;return}this.sync().catch(e=>this.status('No se pudo sincronizar: '+(e.message||e),true))},
+  async sync(){
+    this.busy=true;this.status('Sincronizando…');
+    try{do{this.again=false;await this.once()}while(this.again)}
+    finally{this.busy=false}
+    this.last=Date.now();this.status(`Sincronizado · ${new Date().toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})}`);
+  },
+  async once(){
+    const sb=this.sb,uid=this.user.id,T=tombs();let changed=false;
+    const ck=r=>{if(r.error)throw new Error(r.error.message);return r.data};
+    // deportistas
+    const rA=ck(await sb.from('athletes').select('id,name,deleted,updated_at'));
+    let L=athList();const byId=Object.fromEntries(L.map(a=>[a.id,a]));
+    for(const r of rA){const ru=Date.parse(r.updated_at)||0,loc=byId[r.id];
+      if(r.deleted){if(loc&&(loc.u||0)<=ru){L=L.filter(a=>a.id!==r.id);changed=true;if(ATH()===r.id)try{localStorage.setItem(AS,'')}catch(e){}}continue}
+      if(T.ath?.[r.id])continue;
+      if(!loc){L.push({id:r.id,name:r.name,u:ru});changed=true}else if(ru>(loc.u||0)&&loc.name!==r.name){loc.name=r.name;loc.u=ru;changed=true}}
+    if(changed){L.sort((a,b)=>a.name.localeCompare(b.name,'es'));athSave(L)}
+    const rmap=Object.fromEntries(rA.map(r=>[r.id,Date.parse(r.updated_at)||0]));
+    const upA=L.filter(a=>!(a.id in rmap)||(a.u||0)>rmap[a.id]).map(a=>({user_id:uid,id:a.id,name:a.name,deleted:false,updated_at:new Date(a.u||Date.now()).toISOString()}));
+    for(const [id,t] of Object.entries(T.ath||{}))upA.push({user_id:uid,id,name:'(borrado)',deleted:true,updated_at:new Date(t).toISOString()});
+    if(upA.length)ck(await sb.from('athletes').upsert(upA));
+    // ejercicios personalizados
+    const rC=ck(await sb.from('custom_ex').select('id,base,name'));const lc=custom(),have=new Set(lc.map(c=>c.id));let cch=false;
+    for(const c of rC)if(!have.has(c.id)){lc.push(c);regEx(c.id,c.base,c.name);cch=true}
+    if(cch){try{localStorage.setItem(CK,JSON.stringify(lc))}catch(e){}fillSel();fillList()}
+    const rcs=new Set(rC.map(c=>c.id)),upC=lc.filter(c=>!rcs.has(c.id)).map(c=>({user_id:uid,id:c.id,base:c.base,name:c.name}));if(upC.length)ck(await sb.from('custom_ex').upsert(upC));
+    // evaluaciones
+    const rE=ck(await sb.from('evals').select('at,deleted,has_full,updated_at'));
+    let loc=[];try{loc=await IDB.all()||[]}catch(e){}
+    const lm=Object.fromEntries(loc.map(o=>[o.at,o])),rm=Object.fromEntries(rE.map(r=>[r.at,r]));
+    let evch=false;
+    for(const r of rE){const l=lm[r.at],ru=Date.parse(r.updated_at)||0;
+      if(r.deleted){if(l&&(l.u||l.at)<=ru){await IDB.del(r.at).catch(()=>{});evch=true}continue}
+      if(T.ev?.[r.at])continue;
+      if(!l||ru>(l.u||l.at)+1000){ // falta aquí o cambió en otro dispositivo: se baja el resumen (con fotos)
+        const d=ck(await sb.from('evals').select('data').eq('at',r.at).single()).data;
+        if(d){d.u=ru;d.cloudFull=r.has_full;if(l){const f=await IDB.getFull(r.at).catch(()=>null);if(f)d.cloudFull=d.cloudFull||true}await IDB.put(d).catch(()=>{});evch=true}}
+      else if(l&&r.has_full&&!l.cloudFull){l.cloudFull=true;await IDB.put(l).catch(()=>{})}}
+    // subir lo nuevo o cambiado
+    for(const l of loc){if(T.ev?.[l.at])continue;const r=rm[l.at],lu=l.u||l.at;
+      if(r&&(r.deleted||(Date.parse(r.updated_at)||0)>=lu-1000)&&(r.has_full||!(await IDB.getFull(l.at).catch(()=>null))?.F))continue;
+      const data={...l};delete data.cloudFull;
+      let hasFull=!!r?.has_full;
+      if(!hasFull){const f=await IDB.getFull(l.at).catch(()=>null);if(f&&f.F){hasFull=await this.putFull(uid,f)}}
+      ck(await sb.from('evals').upsert({user_id:uid,at:l.at,data,has_full:hasFull,deleted:false,updated_at:new Date(lu).toISOString()}));
+      if(hasFull&&!l.cloudFull){l.cloudFull=true;await IDB.put(l).catch(()=>{})}}
+    for(const [at,t] of Object.entries(T.ev||{})){const r=rm[at];if(r&&r.deleted)continue;
+      ck(await sb.from('evals').upsert({user_id:uid,at:+at,data:{},has_full:false,deleted:true,updated_at:new Date(t).toISOString()}));
+      await sb.storage.from('gmt').remove([`${uid}/${at}.json`,`${uid}/${at}.video`]).catch(()=>{})}
+    // las marcas de borrado ya enviadas se limpian
+    try{localStorage.setItem(TK,JSON.stringify({ev:{},ath:{}}))}catch(e){}
+    if(changed||evch||cch){try{ALL=await IDB.all()||[]}catch(e){}fillAth();showHist()}
+  },
+  async putFull(uid,f){ // puntos del cuerpo (json) + video; los videos de más de 45 MB se guardan sin video
+    const json={at:f.at,id:f.id,auto:f.auto,file:f.file,W:f.W,H:f.H,FPS:f.FPS,F:f.F.map(q=>({t:q.t,lm:q.lm,wl:q.wl})),video:!!f.video&&f.video.size<45e6};
+    const b=new Blob([JSON.stringify(json)],{type:'application/json'});
+    const u1=await this.sb.storage.from('gmt').upload(`${uid}/${f.at}.json`,b,{upsert:true,contentType:'application/json'});if(u1.error)return false;
+    if(json.video){const u2=await this.sb.storage.from('gmt').upload(`${uid}/${f.at}.video`,f.video,{upsert:true,contentType:f.video.type||'video/mp4'});if(u2.error){json.video=false;await this.sb.storage.from('gmt').upload(`${uid}/${f.at}.json`,new Blob([JSON.stringify(json)],{type:'application/json'}),{upsert:true,contentType:'application/json'})}}
+    return true;
+  },
+  async getFull(rec){
+    if(!this.user)return null;const uid=this.user.id;
+    const ov=$('#ptxt');document.body.style.cursor='progress';
+    try{
+      const j=await this.sb.storage.from('gmt').download(`${uid}/${rec.at}.json`);if(j.error)return null;
+      const full=JSON.parse(await j.data.text());let video=null;
+      if(full.video){const v=await this.sb.storage.from('gmt').download(`${uid}/${rec.at}.video`);if(!v.error)video=v.data}
+      full.video=video;await IDB.putFull(full).catch(()=>{});return full;
+    }finally{document.body.style.cursor=''}
+  }
+};
+function acctUI(){
+  const A=$('#acct');if(!A)return;const C=CLOUD;
+  if(C.user){
+    A.innerHTML=`<label class="l">Cuenta en la nube</label><p style="margin:0">Conectado como <b>${esc(C.user.email||'')}</b></p><p class="acst" id="acSt"></p><div class="acb" style="margin-top:8px"><button class="btn" id="acSync" type="button">Sincronizar ahora</button><button class="btn" id="acOut" type="button">Cerrar sesión</button></div><p class="note" style="margin:8px 0 0">Tus deportistas y análisis se guardan en tu cuenta. Entra con el mismo email en el celular, la tablet y la computadora.</p>`;
+    $('#acSync').onclick=()=>C.kick();
+    $('#acOut').onclick=async()=>{if(!confirm('¿Cerrar sesión? Lo guardado en este dispositivo se queda aquí, pero deja de sincronizarse.'))return;await C.sb.auth.signOut();C.user=null;acctUI()};
+    C.status(C.busy?'Sincronizando…':C.msg||'',C.err);
+  }else{
+    A.innerHTML=`<label class="l">Cuenta en la nube</label><p class="note" style="margin:0 0 8px">Entra para ver tus análisis en todos tus dispositivos.</p>
+      <div class="acf"><input id="acMail" type="email" autocomplete="email" placeholder="Tu email" aria-label="Email"><input id="acPass" type="password" autocomplete="current-password" placeholder="Contraseña (mínimo 6 caracteres)" aria-label="Contraseña">
+      <div class="acb"><button class="btn pri" id="acIn" type="button">Entrar</button><button class="btn" id="acNew" type="button">Crear cuenta</button></div></div><p class="acst" id="acSt"></p>`;
+    const go=async nw=>{
+      const email=$('#acMail').value.trim(),password=$('#acPass').value;if(!email||password.length<6){C.status('Escribe tu email y una contraseña de al menos 6 caracteres.',true);return}
+      if(!C.sb){C.status('Conectando…');await C.init();if(!C.sb)return}
+      C.status(nw?'Creando la cuenta…':'Entrando…');
+      const r=nw?await C.sb.auth.signUp({email,password}):await C.sb.auth.signInWithPassword({email,password});
+      if(r.error){const m=r.error.message||'';C.status(/invalid login/i.test(m)?'Email o contraseña incorrectos.':/already registered|already exists/i.test(m)?'Ese email ya tiene cuenta: toca "Entrar".':/confirm/i.test(m)?'Falta confirmar el email: revisa tu correo (o desactiva "Confirm email" en Supabase).':/signups? not allowed|disabled/i.test(m)?'No se permiten cuentas nuevas.':'No se pudo: '+m,true);return}
+      if(nw&&!r.data.session){C.status('Cuenta creada. Revisa tu correo para confirmarla y después toca "Entrar".');return}
+      C.user=r.data.user;acctUI();C.kick();
+    };
+    $('#acIn').onclick=()=>go(false);$('#acNew').onclick=()=>go(true);
+    $('#acPass').onkeydown=e=>{if(e.key==='Enter')go(false)};
+    if(C.msg)C.status(C.msg,C.err);
+  }
+}
+acctUI();
+CLOUD.init();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-CLOUD.last>20e3)CLOUD.kick()});
+setInterval(()=>{if(document.visibilityState==='visible')CLOUD.kick()},120e3);
 $('#ath').onchange=e=>athSet(e.target.value);$('#ath2').onchange=e=>athSet(e.target.value);
 $('#athNew').onclick=newAth;$('#athEd').onclick=()=>editAth();
 fillAth();
