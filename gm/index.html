@@ -824,9 +824,41 @@ xdConf=null;const old=XD[date]||[],rest=old.filter(o=>String(o.id)!=String(id));
 try{await xdSave();try{await db.collection(C('logs')).doc(date+'_'+id).delete()}catch(x){}note('Ejercicio extra quitado del día')}catch(x){XD={...XD,[date]:old};note('No se pudo quitar. Probá de nuevo.')}
 busy=false;render();return}
 });
+
+const rmN=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const RMNM={sq:'sentadilla',bp:'press de banca',dl:'peso muerto',ht:'hip thrust',mp:'press militar',rw:'remo con barra',pr:'prensa'};
+function rmKey(n,t){n=rmN(n);t=rmN(t);if(/1\s*rm del peso muerto/.test(t))return'dl';if(/1\s*rm de la |1\s*rm clean|clean/.test(t))return'';
+if(/sentadilla/.test(n)&&/(trasera|con barra)/.test(n)&&!/(bulgara|frontal|goblet|salto|zancada|split)/.test(n))return'sq';
+if(/press (de )?banca/.test(n)&&!/(mancuerna|inclinad|declinad)/.test(n))return'bp';
+if(/peso muerto/.test(n)&&!/(rumano|una pierna|rigid|sumo)/.test(n))return'dl';
+if(/hip thrust/.test(n)&&!/(una pierna|banda)/.test(n))return'ht';if(/press militar/.test(n)&&!/mancuerna/.test(n))return'mp';
+if(/remo con barra/.test(n))return'rw';if(/prensa/.test(n))return'pr';return''}
+function rmVal(k){const T=ft.filter(x=>x.key=='rm_'+k&&x.v&&+x.v.kg>0&&+x.v.r>0&&x.date<=date).sort((a,b)=>a.date<b.date?1:-1)[0];
+const tv=T?(+T.v.r==1?+T.v.kg:e1(+T.v.kg,+T.v.r)):0;const d0=new Date(date+'T12:00');d0.setDate(d0.getDate()-56);const lim=d0.toISOString().slice(0,10);
+let lv=0,ld='';logs.filter(l=>l.date>=lim&&l.date<=date&&(l.k||'f')=='f'&&rmKey(l.name||nm(l.ex),'')==k).forEach(l=>(l.sets||[]).forEach(z=>{const r=+z.reps,kg=+z.kg;if(r>=1&&r<=10&&kg>0){const v=r==1?kg:e1(kg,r);if(v>lv){lv=v;ld=l.date}}}));
+if(!tv&&!lv)return null;return tv>=lv?{v:tv,src:'test del '+dm(T.date)}:{v:lv,src:'estimado con tu registro del '+dm(ld)}}
+function rmPct(t,w){const s=String(t||'').replace(/(\d),(\d)/g,'$1.$2');if(!/1\s*RM/i.test(s))return null;const N='(\\d+(?:\\.\\d+)?)';let a,b;
+const sem=[...s.matchAll(new RegExp('Sem(?:ana)?\\s*(\\d+)\\s*:\\s*(?:~|aprox\\.?\\s*)?'+N+'(?:\\s*-\\s*'+N+')?\\s*%','gi'))];
+if(sem.length){const m=sem.find(x=>+x[1]==w);if(!m)return null;a=+m[2];b=+(m[3]||m[2])}
+else{const m=s.match(new RegExp('(?:~|aprox\\.?\\s*)?'+N+'(?:\\s*-\\s*'+N+')?\\s*%\\s*(?:del?\\s+)?(?:tu\\s+)?1\\s*RM','i'));if(!m)return null;a=+m[1];b=+(m[2]||m[1])}
+let x='';const c=s.match(/carga\s*-\s*(\d+(?:\.\d+)?)\s*%/i);if(c&&/descarga/i.test(s)){const f=1-c[1]/100;a*=f;b*=f;x=' con la carga −'+c[1]+' % de la descarga'}
+if(!(a>=30&&b<=105&&a<=b))return null;return{a,b,x}}
+const rmR=v=>Math.round(v/2.5)*2.5,rmF=v=>String(Math.round(v*100)/100).replace('.',','),rmP=v=>String(Math.round(v*10)/10).replace('.',',');
+function rmSug(e,i){const sp=sportOf(),P=PLN[sp];let w=null,F=null;if(P&&prof.start){const r=wk(date);if(r>=1){w=Math.min(r,planTot(sp));F=planPhase(sp,w)}}
+const t=e[5]||'',p=rmPct(t,w);
+if(p){const k=rmKey(e[1],t);if(!k)return'';const R=rmVal(k),pc=p.a==p.b?rmP(p.a)+' %':rmP(p.a)+' a '+rmP(p.b)+' %';
+if(!R)return'<div class="sug w">Este ejercicio va al '+pc+' del 1RM'+p.x+'. Cargá tu RM de '+RMNM[k]+' en 🧪 Tests (o registrá una sesión con peso) y la app te calcula el peso.</div>';
+const lo=rmR(R.v*p.a/100),hi=rmR(R.v*p.b/100);return'<div class="sug">🏋️ Peso para hoy: <b>'+(lo==hi?rmF(lo):rmF(lo)+' a '+rmF(hi))+' kg</b><br><span style="font-size:12px;opacity:.85">'+pc+' de tu RM de '+RMNM[k]+' ('+rmF(Math.round(R.v*10)/10)+' kg, '+R.src+')'+p.x+'. Redondeado a 2,5 kg.</span></div>'}
+const sN=String(t).replace(/(\d),(\d)/g,'$1.$2'),m1=sN.match(/(\d+(?:\.\d+)?)\s*%\s*de la habitual/i),m2=sN.match(/(\d+(?:\.\d+)?)\s*%\s*menor/i);
+if((m1||m2)&&F&&prof.start){const ps=new Date(prof.start+'T12:00');ps.setDate(ps.getDate()+(F.weeks[0]-1)*7);const pd=ps.toISOString().slice(0,10);
+const L=logs.filter(l=>sameEx(l,i)&&l.date<pd&&done(l)&&(l.k||'f')=='f').sort((a,b)=>a.date<b.date?1:-1)[0],pk=L?Math.max(...(L.sets||[]).map(z=>+z.kg||0)):0;
+if(pk>0){const f=m1?m1[1]/100:1-m2[1]/100,v=rmR(pk*f)||Math.round(pk*f*10)/10;return'<div class="sug">🏋️ Peso para hoy: <b>'+rmF(v)+' kg</b><br><span style="font-size:12px;opacity:.85">'+(m1?m1[1]+' %':'−'+m2[1]+' %')+' de los '+rmF(pk)+' kg que usaste el '+dm(L.date)+', antes de esta fase.</span></div>'}}
+if(F&&F.deload)return'DL';return''}
+function upW(pk,e){const st=/mancuernas/i.test(e[1])?2:rmKey(e[1],e[5])||/barra/i.test(e[1])?2.5:(pk<10?0.5:1);let v=Math.ceil(pk*1.02/st-1e-9)*st;if(v<=pk)v=pk+st;return Math.round(v*100)/100}
 function dayCards(list){let h='';list.forEach(([e,i])=>{h+=injTag(e);const cur=logs.find(l=>l.id==date+'_'+i)||roCur(i),prev=logs.filter(l=>sameEx(l,i)&&(l.k||'f')==(e[8]||'f')&&l.date<date&&done(l)).sort((a,b)=>a.date<b.date?1:-1)[0];const k=e[8]||'f';if(k!='f'){h+=cardK(e,i,k,cur,prev);return}
 const pk=prev?Math.max(...prev.sets.map(s=>+s.kg||0)):0,ip=indOf(i);let sug='';
-if(String(i).startsWith('ac')&&sportOf()=='adm3c')sug='<div class="sug w">No subas series, repeticiones ni carga sin indicación del médico o del equipo de rehabilitación.</div>';else if(prev){const ok=prev.sets.length>=e[2]&&prev.sets.every(s=>+s.reps>=e[3]);sug=ok?(pk?'<div class="sug">Sube 2–5%: '+(Math.round(pk*102)/100)+' a '+(Math.round(pk*105)/100)+' kg</div>':'<div class="sug">Cumplido: sube tiempo o dificultad</div>'):'<div class="sug w">Mantén '+(pk||'el mismo')+' kg hasta lograr las repeticiones</div>';}
+if(String(i).startsWith('ac')&&sportOf()=='adm3c')sug='<div class="sug w">No subas series, repeticiones ni carga sin indicación del médico o del equipo de rehabilitación.</div>';else if(prev){const ok=prev.sets.length>=e[2]&&prev.sets.every(s=>+s.reps>=e[3]);sug=ok?(pk?'<div class="sug up">🏋️ Peso para hoy: <b>'+rmF(upW(pk,e))+' kg</b>'+(/mancuernas/i.test(e[1])?' ('+rmF(upW(pk,e)/2)+' kg por mancuerna; si no hay ese peso, usá el más cercano)':'')+'<br><span style="font-size:12px;opacity:.85">La última vez completaste todas las series con '+rmF(pk)+' kg, así que subís un 2–5 %.</span></div>':'<div class="sug">Cumplido: sube tiempo o dificultad</div>'):'<div class="sug w">Mantén '+(pk||'el mismo')+' kg hasta lograr las repeticiones</div>';}
+{const rs=String(i).startsWith('ac')&&sportOf()=='adm3c'?'':rmSug(e,i);if(rs==='DL'){if(/sug up|sube/i.test(sug))sug='<div class="sug w">Semana de descarga: mantené o bajá el peso, no lo subas.</div>'}else if(rs)sug=rs}
 h+='<div class="card" data-i="'+i+'"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>'+esc(e[1])+(gmIsPR(i,cur)?' 🏆':'')+'</b>'+vidA(exUrl(e))+'</div><div class="mu">'+e[2]+' x '+e[3]+' '+e[4]+(effW(e,i)?' · <b>'+esc(effW(e,i))+' kg</b>':'')+(String(i).startsWith('xd')?' · <b>extra de hoy</b>':'')+'</div>'+(e[5]?'<div class="tip">'+esc(e[5])+'</div>':'')+(prev?'<div class="tip">Última vez ('+dm(prev.date)+'): '+prev.sets.map(s=>s.kg+'×'+s.reps).join(' · ')+'</div>':'')+gmBest(i,prev,cur)+sug+wBox(e,i)+indH(e,i,k);
 for(let s=0;s<e[2];s++){const q=(cur||{sets:[]}).sets[s]||{};h+='<div class="row"><span class="s">'+(s+1)+'</span><input class="si" inputmode="decimal" placeholder="kg" value="'+(q.kg??(ip&&ip.kg?esc(ip.kg):(effW(e,i)?esc(effW(e,i)):(pk||''))))+'"><input class="si" inputmode="numeric" placeholder="'+(e[4].startsWith('seg')?'seg':'reps')+' ('+(ip&&ip.reps?esc(ip.reps):e[3])+')" value="'+(q.reps??'')+'"></div>'}
 h+='<button class="btn g tm" data-nut="1" data-rest="'+restFor(e)+'" data-rl="'+esc(e[1])+'">⏱ Descanso '+mmss(restFor(e))+'</button>';
